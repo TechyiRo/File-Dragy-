@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const http = require('http');
 const net = require('net');
 const os = require('os');
@@ -11,10 +12,25 @@ const { LocalTurnServer } = require('./turn-relay');
 const STUN_MAGIC_COOKIE = 0x2112a442;
 
 const ROOM_CODE_REGEX = /^[A-Z0-9]{6}$/;
+const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MAX_PEERS_PER_ROOM = 2;
 const MAX_SIGNAL_PAYLOAD_BYTES = 64 * 1024; // 64 KB — signaling only, never file data
 const HEARTBEAT_INTERVAL_MS = 20_000;
+const PAIR_REQUEST_TTL_MS = 60_000;
 const MDNS_HOST_REGEX = /(\s)([a-zA-Z0-9-]+\.local)(\s+\d+\s+typ\s+host\b)/;
+
+function generatePairPin() {
+  return String(crypto.randomInt(1000, 10000));
+}
+
+function generateRoomCodeServer() {
+  const bytes = crypto.randomBytes(6);
+  let out = '';
+  for (let i = 0; i < 6; i++) {
+    out += ROOM_ALPHABET[bytes[i] % ROOM_ALPHABET.length];
+  }
+  return out;
+}
 
 /**
  * Collects non-internal IPv4 addresses on this machine, prioritizing
@@ -239,6 +255,8 @@ function createAppServer({ quiet = false, turnServer = null } = {}) {
 
   // In-memory room registry: Map<roomCode, Set<WebSocket>>
   const rooms = new Map();
+  // In-memory pending 1-to-1 PIN pairing requests: Map<toClientId, record>
+  const pendingPairRequests = new Map();
 
   // Exposes LAN IPv4 addresses so desktop QR codes point to a phone-reachable LAN URL
   app.get('/api/network-info', (req, res) => {
@@ -410,6 +428,72 @@ function createAppServer({ quiet = false, turnServer = null } = {}) {
     }
   }
 
+  function isSocketBusy(ws) {
+    if (!ws || !ws.roomCode) return false;
+    const room = rooms.get(ws.roomCode);
+    return Boolean(room && room.size >= MAX_PEERS_PER_ROOM);
+  }
+
+  function findClientSocket(clientId) {
+    if (!clientId) return null;
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN && client.clientId === clientId) {
+        return client;
+      }
+    }
+    return null;
+  }
+
+  function broadcastNearbyDevices() {
+    const online = [];
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN && client.presenceEnabled && client.clientId) {
+        online.push({
+          client,
+          clientId: client.clientId,
+          deviceName: client.deviceName || 'Peer Device',
+          deviceKind: client.deviceKind || 'desktop',
+          mode: client.transportMode || 'wifi',
+          busy: isSocketBusy(client),
+        });
+      }
+    }
+
+    for (const entry of online) {
+      const devices = online
+        .filter((other) => other.clientId !== entry.clientId)
+        .map(({ clientId, deviceName, deviceKind, mode, busy }) => ({
+          clientId,
+          deviceName,
+          deviceKind,
+          mode,
+          busy,
+        }));
+      safeSend(entry.client, { type: 'nearby-devices', devices });
+    }
+  }
+
+  function cleanupPairRequestsFor(clientId) {
+    if (!clientId) return;
+    const incoming = pendingPairRequests.get(clientId);
+    if (incoming) {
+      pendingPairRequests.delete(clientId);
+      const fromWs = findClientSocket(incoming.fromId);
+      if (fromWs) {
+        safeSend(fromWs, { type: 'pair-declined', requestId: incoming.requestId, byName: incoming.toName || 'Peer' });
+      }
+    }
+    for (const [toId, rec] of [...pendingPairRequests.entries()]) {
+      if (rec.fromId === clientId) {
+        pendingPairRequests.delete(toId);
+        const toWs = findClientSocket(toId);
+        if (toWs) {
+          safeSend(toWs, { type: 'pair-cancelled', requestId: rec.requestId });
+        }
+      }
+    }
+  }
+
   function leaveCurrentRoom(ws) {
     const code = ws.roomCode;
     if (!code) return;
@@ -434,6 +518,7 @@ function createAppServer({ quiet = false, turnServer = null } = {}) {
         });
       }
     }
+    broadcastNearbyDevices();
   }
 
   function getOtherPeer(ws) {
@@ -450,6 +535,9 @@ function createAppServer({ quiet = false, turnServer = null } = {}) {
     ws.isAlive = true;
     ws.roomCode = null;
     ws.deviceName = 'Peer Device';
+    ws.deviceKind = 'desktop';
+    ws.transportMode = 'wifi';
+    ws.presenceEnabled = false;
     ws.clientId = '';
     ws.remoteIp = normalizeIp(req?.socket?.remoteAddress || '');
 
@@ -595,6 +683,168 @@ function createAppServer({ quiet = false, turnServer = null } = {}) {
               peerDevice: ws.deviceName,
             });
           }
+          broadcastNearbyDevices();
+          break;
+        }
+
+        case 'presence': {
+          const cid = sanitizeClientId(msg.clientId);
+          if (cid) ws.clientId = cid;
+          if (msg.deviceName) ws.deviceName = sanitizeDeviceName(msg.deviceName);
+          ws.deviceKind = msg.deviceKind === 'mobile' ? 'mobile' : 'desktop';
+          ws.transportMode = msg.mode === 'hotspot' || msg.mode === 'bluetooth' ? msg.mode : 'wifi';
+          ws.presenceEnabled = true;
+          broadcastNearbyDevices();
+          break;
+        }
+
+        case 'pair-request': {
+          if (!ws.clientId) {
+            const cid = sanitizeClientId(msg.clientId);
+            if (cid) ws.clientId = cid;
+          }
+          if (msg.deviceName) ws.deviceName = sanitizeDeviceName(msg.deviceName);
+          if (msg.deviceKind) ws.deviceKind = msg.deviceKind === 'mobile' ? 'mobile' : 'desktop';
+
+          const toId = sanitizeClientId(msg.toId);
+          if (!ws.clientId || !toId || toId === ws.clientId) {
+            safeSend(ws, { type: 'pair-error', code: 'INVALID_TARGET', message: 'Invalid target device.' });
+            break;
+          }
+
+          if (isSocketBusy(ws)) {
+            safeSend(ws, { type: 'pair-error', code: 'SELF_BUSY', message: 'You are already connected to a device. Disconnect first.' });
+            break;
+          }
+
+          const target = findClientSocket(toId);
+          if (!target) {
+            safeSend(ws, { type: 'pair-error', code: 'TARGET_OFFLINE', message: 'Target device is no longer online.' });
+            break;
+          }
+
+          if (isSocketBusy(target)) {
+            safeSend(ws, { type: 'pair-error', code: 'TARGET_BUSY', message: 'That device is already connected to another peer (only 1 device allowed at a time).' });
+            break;
+          }
+
+          const existing = pendingPairRequests.get(toId);
+          if (existing && Date.now() < existing.expiresAt && existing.fromId !== ws.clientId) {
+            safeSend(ws, { type: 'pair-error', code: 'TARGET_BUSY', message: 'That device already has a pending request.' });
+            break;
+          }
+
+          const requestId = crypto.randomBytes(6).toString('hex');
+          const pin = generatePairPin();
+          const roomCode = generateRoomCodeServer();
+          const expiresAt = Date.now() + PAIR_REQUEST_TTL_MS;
+
+          const record = {
+            requestId,
+            fromId: ws.clientId,
+            fromName: ws.deviceName,
+            fromKind: ws.deviceKind,
+            toId,
+            toName: target.deviceName,
+            pin,
+            roomCode,
+            expiresAt,
+          };
+          pendingPairRequests.set(toId, record);
+
+          safeSend(ws, {
+            type: 'pair-request-sent',
+            requestId,
+            pin,
+            toId,
+            toName: target.deviceName,
+            expiresAt,
+          });
+
+          // Never send the PIN to the target device!
+          safeSend(target, {
+            type: 'pair-request-incoming',
+            requestId,
+            fromId: ws.clientId,
+            fromName: ws.deviceName,
+            fromKind: ws.deviceKind,
+            expiresAt,
+          });
+          break;
+        }
+
+        case 'pair-verify-pin': {
+          const rec = pendingPairRequests.get(ws.clientId);
+          if (!rec || (msg.requestId && rec.requestId !== msg.requestId) || Date.now() >= rec.expiresAt) {
+            pendingPairRequests.delete(ws.clientId);
+            safeSend(ws, { type: 'pair-pin-error', requestId: msg.requestId || '', message: 'Pairing request expired or was cancelled.' });
+            break;
+          }
+
+          const requester = findClientSocket(rec.fromId);
+          if (!requester) {
+            pendingPairRequests.delete(ws.clientId);
+            safeSend(ws, { type: 'pair-pin-error', requestId: rec.requestId, message: 'Requesting device went offline.' });
+            break;
+          }
+
+          if (isSocketBusy(ws) || isSocketBusy(requester)) {
+            pendingPairRequests.delete(ws.clientId);
+            safeSend(ws, { type: 'pair-pin-error', requestId: rec.requestId, message: 'One of the devices is already connected to another peer.' });
+            break;
+          }
+
+          if (String(msg.pin || '').trim() !== rec.pin) {
+            safeSend(ws, {
+              type: 'pair-pin-error',
+              requestId: rec.requestId,
+              message: 'Incorrect PIN. Check the 4-digit PIN on the requesting device.',
+            });
+            break;
+          }
+
+          pendingPairRequests.delete(ws.clientId);
+          safeSend(requester, {
+            type: 'pair-approved',
+            requestId: rec.requestId,
+            roomCode: rec.roomCode,
+            role: 'initiator',
+            peerId: ws.clientId,
+            peerName: ws.deviceName,
+          });
+          safeSend(ws, {
+            type: 'pair-approved',
+            requestId: rec.requestId,
+            roomCode: rec.roomCode,
+            role: 'responder',
+            peerId: requester.clientId,
+            peerName: requester.deviceName,
+          });
+          break;
+        }
+
+        case 'pair-decline': {
+          const rec = pendingPairRequests.get(ws.clientId);
+          if (rec && (!msg.requestId || rec.requestId === msg.requestId)) {
+            pendingPairRequests.delete(ws.clientId);
+            const requester = findClientSocket(rec.fromId);
+            if (requester) {
+              safeSend(requester, { type: 'pair-declined', requestId: rec.requestId, byName: ws.deviceName });
+            }
+          }
+          break;
+        }
+
+        case 'pair-cancel': {
+          for (const [toId, rec] of [...pendingPairRequests.entries()]) {
+            if (rec.fromId === ws.clientId && (!msg.requestId || rec.requestId === msg.requestId)) {
+              pendingPairRequests.delete(toId);
+              const target = findClientSocket(toId);
+              if (target) {
+                safeSend(target, { type: 'pair-cancelled', requestId: rec.requestId });
+              }
+            }
+          }
           break;
         }
 
@@ -669,11 +919,15 @@ function createAppServer({ quiet = false, turnServer = null } = {}) {
     });
 
     ws.on('close', () => {
+      cleanupPairRequestsFor(ws.clientId);
       leaveCurrentRoom(ws);
+      broadcastNearbyDevices();
     });
 
     ws.on('error', () => {
+      cleanupPairRequestsFor(ws.clientId);
       leaveCurrentRoom(ws);
+      broadcastNearbyDevices();
     });
   });
 

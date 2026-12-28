@@ -1,6 +1,7 @@
 import { SignalingClient } from './signaling.js';
 import { P2PFileTransfer } from './webrtc.js';
 import { EdgeTransferController } from './edge-transfer.js';
+import { NearbyDiscoveryClient } from './nearby.js';
 import { playIntroSplash } from './intro.js';
 import {
   generateRoomCode,
@@ -92,7 +93,48 @@ const el = {
   offlineToggleBtn: document.getElementById('offlineToggleBtn'),
   offlineHostForm: document.getElementById('offlineHostForm'),
   offlineHostInput: document.getElementById('offlineHostInput'),
+
+  nearbyDevicesCard: document.getElementById('nearbyDevicesCard'),
+  nearbyCountBadge: document.getElementById('nearbyCountBadge'),
+  scanNearbyBtn: document.getElementById('scanNearbyBtn'),
+  myDeviceNameInput: document.getElementById('myDeviceNameInput'),
+  transportTabs: Array.from(document.querySelectorAll('.transport-tab')),
+  hotspotModeHint: document.getElementById('hotspotModeHint'),
+  hotspotHintText: document.getElementById('hotspotHintText'),
+  hotspotOpenIpBtn: document.getElementById('hotspotOpenIpBtn'),
+  nearbyDevicesList: document.getElementById('nearbyDevicesList'),
+  nearbyEmptyState: document.getElementById('nearbyEmptyState'),
+  bluetoothPanel: document.getElementById('bluetoothPanel'),
+  bluetoothStatusText: document.getElementById('bluetoothStatusText'),
+  bluetoothDeviceList: document.getElementById('bluetoothDeviceList'),
+  scanBtBtn: document.getElementById('scanBtBtn'),
+  openBtSettingsBtn: document.getElementById('openBtSettingsBtn'),
+  shareBtFileBtn: document.getElementById('shareBtFileBtn'),
+
+  pinSentModal: document.getElementById('pinSentModal'),
+  pinSentTarget: document.getElementById('pinSentTarget'),
+  pinSentDigits: document.getElementById('pinSentDigits'),
+  pinSentTimer: document.getElementById('pinSentTimer'),
+  cancelPinRequestBtn: document.getElementById('cancelPinRequestBtn'),
+
+  pinIncomingModal: document.getElementById('pinIncomingModal'),
+  pinIncomingFrom: document.getElementById('pinIncomingFrom'),
+  pinVerifyForm: document.getElementById('pinVerifyForm'),
+  pinVerifyInput: document.getElementById('pinVerifyInput'),
+  pinVerifyError: document.getElementById('pinVerifyError'),
+  declinePinBtn: document.getElementById('declinePinBtn'),
+  confirmPinBtn: document.getElementById('confirmPinBtn'),
 };
+
+function getSavedDeviceName() {
+  try {
+    const saved = localStorage.getItem('filedragy_device_name');
+    if (saved && saved.trim()) return saved.trim().slice(0, 32);
+  } catch {
+    // Ignore storage errors
+  }
+  return detectDeviceName();
+}
 
 function getClientId() {
   try {
@@ -110,7 +152,7 @@ function getClientId() {
 const state = {
   clientId: getClientId(),
   roomCode: '',
-  deviceName: detectDeviceName(),
+  deviceName: getSavedDeviceName(),
   peerDeviceName: 'Peer Device',
   connectionState: 'waiting', // waiting | pairing | connected | disconnected
   lanOrigins: [],
@@ -119,6 +161,8 @@ const state = {
   activeOfferId: null,
   activeBannerReceiveId: null,
   pairingTimeout: null,
+  activeIncomingPinReq: null,
+  pinCountdownInterval: null,
 };
 
 // Toast notifications
@@ -447,6 +491,10 @@ const signaling = new SignalingClient({
     }
   },
   onMessage: async (msg) => {
+    if (nearby && nearby.handleWsMessage(msg)) {
+      return;
+    }
+
     switch (msg.type) {
       case 'room-reattached': {
         if (msg.peerDevice) state.peerDeviceName = msg.peerDevice;
@@ -517,6 +565,187 @@ const signaling = new SignalingClient({
 });
 
 let edgeController = null;
+let nearby = null;
+
+function renderNearbyDevices(devices = [], networkTag = '') {
+  if (!el.nearbyDevicesList) return;
+  el.nearbyCountBadge.textContent = String(devices.length);
+
+  if (nearby?.mode === 'bluetooth') {
+    el.nearbyDevicesList.classList.add('hidden');
+    return;
+  }
+  el.nearbyDevicesList.classList.remove('hidden');
+
+  if (devices.length === 0) {
+    el.nearbyDevicesList.innerHTML = '';
+    const empty = document.createElement('div');
+    empty.className = 'nearby-empty';
+    empty.textContent = nearby?.mode === 'hotspot'
+      ? 'No other FileDragy device found on this Hotspot yet. Open FileDragy on both devices and tap Scan.'
+      : `Scanning for devices on your network${networkTag ? ` (${networkTag})` : ''}… Open FileDragy on the other device.`;
+    el.nearbyDevicesList.appendChild(empty);
+    return;
+  }
+
+  el.nearbyDevicesList.innerHTML = '';
+  for (const dev of devices) {
+    const card = document.createElement('div');
+    card.className = `nearby-device-card${dev.busy ? ' is-busy' : ''}`;
+    card.setAttribute('role', 'listitem');
+
+    const iconSvg = dev.deviceKind === 'mobile'
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+
+    const statusLabel = dev.busy ? 'Busy · Connected (1/1)' : `${dev.mode || 'wifi'} · Available`;
+    const btnDisabled = dev.busy || state.connectionState === 'connected' ? 'disabled' : '';
+    const btnText = dev.busy ? 'Busy' : 'Request';
+
+    card.innerHTML = `
+      <div class="nearby-dev-info">
+        <div class="nearby-dev-icon" aria-hidden="true">${iconSvg}</div>
+        <div class="nearby-dev-text">
+          <div class="nearby-dev-name">${escapeHtml(dev.deviceName)}</div>
+          <div class="nearby-dev-meta${dev.busy ? ' is-busy-label' : ''}">${escapeHtml(statusLabel)}</div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary btn-xs" data-pair-id="${escapeHtml(dev.clientId)}" ${btnDisabled}>${btnText}</button>
+    `;
+    el.nearbyDevicesList.appendChild(card);
+  }
+}
+
+function renderBluetoothDevices(devices = [], btStatus = {}) {
+  if (!el.bluetoothDeviceList || !el.bluetoothStatusText) return;
+  el.bluetoothDeviceList.innerHTML = '';
+
+  if (!btStatus.native) {
+    el.bluetoothStatusText.textContent = 'Direct Bluetooth scanning works inside the FileDragy Android App. On web browsers, use Wi-Fi or Hotspot for fast P2P transfers.';
+    el.scanBtBtn?.classList.add('hidden');
+    el.openBtSettingsBtn?.classList.add('hidden');
+    el.shareBtFileBtn?.classList.add('hidden');
+    return;
+  }
+
+  el.scanBtBtn?.classList.remove('hidden');
+  el.openBtSettingsBtn?.classList.remove('hidden');
+  el.shareBtFileBtn?.classList.remove('hidden');
+
+  if (!btStatus.supported) {
+    el.bluetoothStatusText.textContent = 'Bluetooth is not supported on this device.';
+    return;
+  }
+  if (!btStatus.enabled) {
+    el.bluetoothStatusText.textContent = 'Bluetooth is turned off. Tap BT Settings to enable Bluetooth, then tap Scan Paired.';
+    return;
+  }
+  if (devices.length === 0) {
+    el.bluetoothStatusText.textContent = 'No paired Bluetooth devices found yet. Pair in BT Settings, then tap Send via Bluetooth.';
+    return;
+  }
+
+  el.bluetoothStatusText.textContent = `${devices.length} paired Bluetooth device${devices.length === 1 ? '' : 's'}. Tap Send via Bluetooth to share any file.`;
+  for (const dev of devices) {
+    const card = document.createElement('div');
+    card.className = 'nearby-device-card';
+    card.innerHTML = `
+      <div class="nearby-dev-info">
+        <div class="nearby-dev-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg>
+        </div>
+        <div class="nearby-dev-text">
+          <div class="nearby-dev-name">${escapeHtml(dev.name || 'Bluetooth Device')}</div>
+          <div class="nearby-dev-meta">${escapeHtml(dev.address || 'Paired')}</div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-neu btn-xs" data-bt-send="1">Send</button>
+    `;
+    el.bluetoothDeviceList.appendChild(card);
+  }
+}
+
+function showPinSentModal(req) {
+  clearInterval(state.pinCountdownInterval);
+  el.pinSentTarget.textContent = req.toName || 'Peer Device';
+  el.pinSentDigits.textContent = req.pin || '----';
+  el.pinSentModal?.classList.remove('hidden');
+
+  const tick = () => {
+    const secs = Math.max(0, Math.ceil(((req.expiresAt || Date.now() + 60000) - Date.now()) / 1000));
+    el.pinSentTimer.textContent = secs > 0 ? `Expires in ${secs}s` : 'Request expired';
+    if (secs <= 0) {
+      clearInterval(state.pinCountdownInterval);
+    }
+  };
+  tick();
+  state.pinCountdownInterval = setInterval(tick, 1000);
+}
+
+function hidePinSentModal() {
+  clearInterval(state.pinCountdownInterval);
+  el.pinSentModal?.classList.add('hidden');
+}
+
+function showPinIncomingModal(req) {
+  state.activeIncomingPinReq = req;
+  el.pinIncomingFrom.textContent = req.fromName || 'Peer Device';
+  el.pinVerifyInput.value = '';
+  el.pinVerifyError.textContent = '';
+  el.pinVerifyError.classList.add('hidden');
+  el.pinIncomingModal?.classList.remove('hidden');
+  setTimeout(() => el.pinVerifyInput?.focus(), 120);
+  if (typeof navigator.vibrate === 'function') navigator.vibrate([20, 40, 20]);
+}
+
+function hidePinIncomingModal() {
+  state.activeIncomingPinReq = null;
+  el.pinIncomingModal?.classList.add('hidden');
+}
+
+function updateHotspotHint() {
+  if (!el.hotspotModeHint || !el.hotspotHintText) return;
+  const isHotspot = nearby?.mode === 'hotspot';
+  el.hotspotModeHint.classList.toggle('hidden', !isHotspot);
+  if (!isHotspot) return;
+
+  if (signaling.mode === 'ws') {
+    el.hotspotHintText.textContent = 'Local TCP TURN Relay active — Hotspot transfers work even offline with zero internet!';
+    el.hotspotOpenIpBtn?.classList.add('hidden');
+  } else {
+    el.hotspotHintText.textContent = 'Using cloud signaling: if Hotspot blocks P2P, switch to your laptop local IP (npm start).';
+    el.hotspotOpenIpBtn?.classList.remove('hidden');
+  }
+}
+
+nearby = new NearbyDiscoveryClient({
+  signaling,
+  clientId: state.clientId,
+  deviceName: state.deviceName,
+  deviceKind: isMobileViewport() ? 'mobile' : 'desktop',
+  onDevicesChange: renderNearbyDevices,
+  onOutgoingRequest: showPinSentModal,
+  onIncomingRequest: showPinIncomingModal,
+  onRequestClosed: ({ direction }) => {
+    if (direction === 'outgoing' || direction === 'all') hidePinSentModal();
+    if (direction === 'incoming' || direction === 'all') hidePinIncomingModal();
+  },
+  onPinError: (message) => {
+    el.pinVerifyError.textContent = message;
+    el.pinVerifyError.classList.remove('hidden');
+    el.pinVerifyInput.select();
+  },
+  onPairApproved: ({ roomCode, peerName }) => {
+    hidePinSentModal();
+    hidePinIncomingModal();
+    state.peerDeviceName = peerName || 'Peer Device';
+    showToast(`PIN verified! Connecting 1-to-1 with ${state.peerDeviceName}…`, 'success');
+    setConnectionState('pairing');
+    joinRoom(roomCode, false);
+  },
+  onBluetoothDevices: renderBluetoothDevices,
+  onError: (msg) => showToast(msg, 'error'),
+});
 
 const p2p = new P2PFileTransfer({
   signaling,
@@ -524,6 +753,7 @@ const p2p = new P2PFileTransfer({
   onStateChange: (nextState) => {
     setConnectionState(nextState);
     signaling.setP2pConnected(nextState === 'connected');
+    nearby?.setBusy(nextState === 'connected', state.peerDeviceName);
     if (nextState === 'connected') {
       showToast(`Connected P2P to ${state.peerDeviceName}!`, 'success');
       edgeController?.onPeerConnected(state.peerDeviceName, p2p.role === 'initiator');
@@ -550,8 +780,13 @@ const p2p = new P2PFileTransfer({
   onReceivePreview: (preview) => {
     edgeController?.handleReceivePreview(preview);
   },
-  onError: (message) => {
+  onError: (message, meta) => {
     showToast(message, 'error');
+    if (meta?.fatalIce) {
+      if (el.dropZoneTitle) el.dropZoneTitle.textContent = meta.title || 'Hotspot / NAT blocked direct P2P';
+      if (el.dropZoneSubtitle) el.dropZoneSubtitle.textContent = message;
+      el.retryPairBtn?.classList.remove('hidden');
+    }
   },
 });
 
@@ -593,6 +828,100 @@ function joinRoom(rawCode, notify = false) {
     showToast(`Joined room ${code}`, 'info');
   }
 }
+
+// Event Listeners — Nearby Available Devices & PIN Pairing
+if (el.myDeviceNameInput) {
+  el.myDeviceNameInput.value = state.deviceName;
+  const saveDeviceName = () => {
+    const cleaned = el.myDeviceNameInput.value.trim().slice(0, 32);
+    if (!cleaned) {
+      el.myDeviceNameInput.value = state.deviceName;
+      return;
+    }
+    state.deviceName = cleaned;
+    el.myDeviceNameInput.value = cleaned;
+    try {
+      localStorage.setItem('filedragy_device_name', cleaned);
+    } catch {
+      // Ignore
+    }
+    nearby?.setDeviceName(cleaned);
+  };
+  el.myDeviceNameInput.addEventListener('blur', saveDeviceName);
+  el.myDeviceNameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      saveDeviceName();
+      el.myDeviceNameInput.blur();
+    }
+  });
+}
+
+el.scanNearbyBtn?.addEventListener('click', () => {
+  nearby?.refreshNow();
+  showToast('Scanning nearby devices…', 'info');
+});
+
+el.transportTabs.forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const mode = tab.getAttribute('data-transport');
+    el.transportTabs.forEach((t) => {
+      const active = t === tab;
+      t.classList.toggle('is-active', active);
+      t.setAttribute('aria-selected', String(active));
+    });
+    const isBt = mode === 'bluetooth';
+    el.bluetoothPanel?.classList.toggle('hidden', !isBt);
+    el.nearbyDevicesList?.classList.toggle('hidden', isBt);
+    nearby?.setMode(mode);
+    updateHotspotHint();
+  });
+});
+
+el.hotspotOpenIpBtn?.addEventListener('click', () => {
+  el.offlineHostForm?.classList.remove('hidden');
+  el.offlineHostInput?.focus();
+});
+
+el.nearbyDevicesList?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-pair-id]');
+  if (!btn || btn.disabled) return;
+  const targetId = btn.getAttribute('data-pair-id');
+  nearby?.requestPair(targetId);
+});
+
+el.bluetoothDeviceList?.addEventListener('click', (e) => {
+  if (e.target.closest('[data-bt-send]')) {
+    nearby?.shareViaBluetooth();
+  }
+});
+
+el.scanBtBtn?.addEventListener('click', () => nearby?.scanBluetooth());
+el.openBtSettingsBtn?.addEventListener('click', () => nearby?.openBluetoothSettings());
+el.shareBtFileBtn?.addEventListener('click', () => nearby?.shareViaBluetooth());
+
+el.cancelPinRequestBtn?.addEventListener('click', () => {
+  nearby?.cancelOutgoingRequest();
+});
+
+el.declinePinBtn?.addEventListener('click', () => {
+  if (state.activeIncomingPinReq?.requestId) {
+    nearby?.declineRequest(state.activeIncomingPinReq.requestId);
+  } else {
+    hidePinIncomingModal();
+  }
+});
+
+el.pinVerifyInput?.addEventListener('input', (e) => {
+  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+  el.pinVerifyError?.classList.add('hidden');
+});
+
+el.pinVerifyForm?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!state.activeIncomingPinReq?.requestId) return;
+  nearby?.verifyPin(state.activeIncomingPinReq.requestId, el.pinVerifyInput.value);
+});
 
 // Event Listeners
 el.newRoomBtn.addEventListener('click', () => {
@@ -1260,6 +1589,8 @@ async function init() {
 
   await p2p.ensureIceConfig(runtimeConfig?.signalingUrl || '');
   signaling.connect();
+  updateHotspotHint();
+  nearby?.start();
 }
 
 init();

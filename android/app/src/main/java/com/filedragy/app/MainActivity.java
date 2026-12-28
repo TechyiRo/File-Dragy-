@@ -1,27 +1,43 @@
 package com.filedragy.app;
 
+import android.Manifest;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothClass;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class MainActivity extends BridgeActivity {
@@ -41,11 +57,39 @@ public class MainActivity extends BridgeActivity {
     }
 
     private final Map<String, ActiveSave> activeSaves = new ConcurrentHashMap<>();
+    private ActivityResultLauncher<String[]> btPermissionLauncher;
+    private ActivityResultLauncher<Intent> btShareFilePickerLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+
+        btPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestMultiplePermissions(),
+                result -> emitBondedBluetoothDevices()
+        );
+
+        btShareFilePickerLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() != RESULT_OK || result.getData() == null) return;
+                    Uri fileUri = result.getData().getData();
+                    if (fileUri == null) return;
+                    try {
+                        String mime = getContentResolver().getType(fileUri);
+                        if (mime == null || mime.isEmpty()) mime = "*/*";
+                        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                        shareIntent.setType(mime);
+                        shareIntent.putExtra(Intent.EXTRA_STREAM, fileUri);
+                        shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        Intent chooser = Intent.createChooser(shareIntent, "Share via Bluetooth");
+                        startActivity(chooser);
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Could not open Bluetooth share sheet.", Toast.LENGTH_SHORT).show();
+                    }
+                }
+        );
 
         // Dark Neumorphism status & navigation bars (#1e222b with light system icons)
         int bgColor = Color.parseColor("#1e222b");
@@ -97,6 +141,71 @@ public class MainActivity extends BridgeActivity {
             //noinspection ResultOfMethodCallIgnored
             save.legacyFile.delete();
         }
+    }
+
+    private BluetoothAdapter getBluetoothAdapter() {
+        BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+        if (bm != null) {
+            return bm.getAdapter();
+        }
+        return null;
+    }
+
+    private boolean hasBluetoothConnectPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true;
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void emitBondedBluetoothDevices() {
+        JSONArray list = new JSONArray();
+        try {
+            BluetoothAdapter adapter = getBluetoothAdapter();
+            if (adapter != null && adapter.isEnabled() && hasBluetoothConnectPermission()) {
+                Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                if (bonded != null) {
+                    for (BluetoothDevice dev : bonded) {
+                        JSONObject item = new JSONObject();
+                        String name = null;
+                        try {
+                            name = dev.getName();
+                        } catch (SecurityException ignored) {
+                        }
+                        if (name == null || name.trim().isEmpty()) {
+                            name = "Bluetooth Device";
+                        }
+                        String kind = "device";
+                        try {
+                            BluetoothClass bc = dev.getBluetoothClass();
+                            if (bc != null) {
+                                int major = bc.getMajorDeviceClass();
+                                if (major == BluetoothClass.Device.Major.COMPUTER) {
+                                    kind = "desktop";
+                                } else if (major == BluetoothClass.Device.Major.PHONE) {
+                                    kind = "mobile";
+                                }
+                            }
+                        } catch (SecurityException ignored) {
+                        }
+                        item.put("name", name);
+                        item.put("address", dev.getAddress());
+                        item.put("kind", kind);
+                        list.put(item);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        final String json = list.toString();
+        runOnUiThread(() -> {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().evaluateJavascript(
+                        "window.__onAndroidBluetoothDevices && window.__onAndroidBluetoothDevices(" + JSONObject.quote(json) + ")",
+                        null
+                );
+            }
+        });
     }
 
     private final class AndroidFileBridge {
@@ -191,6 +300,63 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void abortSave(String id) {
             abortSaveInternal(id);
+        }
+
+        @JavascriptInterface
+        public String getBluetoothStatus() {
+            JSONObject obj = new JSONObject();
+            try {
+                BluetoothAdapter adapter = getBluetoothAdapter();
+                obj.put("supported", adapter != null);
+                obj.put("enabled", adapter != null && adapter.isEnabled());
+                obj.put("permissionGranted", hasBluetoothConnectPermission());
+            } catch (Exception ignored) {
+            }
+            return obj.toString();
+        }
+
+        @JavascriptInterface
+        public void scanBluetoothDevices() {
+            runOnUiThread(() -> {
+                BluetoothAdapter adapter = getBluetoothAdapter();
+                if (adapter == null) {
+                    emitBondedBluetoothDevices();
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasBluetoothConnectPermission()) {
+                    btPermissionLauncher.launch(new String[]{
+                            Manifest.permission.BLUETOOTH_CONNECT,
+                            Manifest.permission.BLUETOOTH_SCAN
+                    });
+                    return;
+                }
+                emitBondedBluetoothDevices();
+            });
+        }
+
+        @JavascriptInterface
+        public void openBluetoothSettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Unable to open Bluetooth settings.", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void shareFileViaBluetooth() {
+            runOnUiThread(() -> {
+                try {
+                    Intent picker = new Intent(Intent.ACTION_GET_CONTENT);
+                    picker.setType("*/*");
+                    picker.addCategory(Intent.CATEGORY_OPENABLE);
+                    btShareFilePickerLauncher.launch(Intent.createChooser(picker, "Pick file to share via Bluetooth"));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Unable to open file picker.", Toast.LENGTH_SHORT).show();
+                }
+            });
         }
     }
 }

@@ -207,8 +207,10 @@ export class P2PFileTransfer {
             }
           }, 1200);
         } else {
+          const failureMsg = `Blocked by Hotspot / Firewall (${this.formatCandidateStats()}). Same Wi-Fi works directly; for Hotspot, scan your laptop local IP QR (npm start) or add Metered TURN keys in Vercel.`;
+          this.onPairingStage?.(failureMsg);
           this.onStateChange?.('disconnected');
-          this.onError?.(`Direct P2P blocked by Mobile Hotspot / 4G NAT (${this.formatCandidateStats()}). Connect both devices to the same Wi-Fi, add TURN keys in Vercel, or scan your laptop local Wi-Fi QR.`);
+          this.onError?.(failureMsg, { fatalIce: true, title: 'Hotspot / NAT blocked direct P2P' });
         }
       }
     };

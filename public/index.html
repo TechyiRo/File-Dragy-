@@ -249,6 +249,46 @@
   <!-- Toast Stack -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
+  <!-- Outgoing 4-Digit PIN Display Modal -->
+  <div id="pinSentModal" class="pin-modal hidden" role="dialog" aria-modal="true" aria-label="Pairing PIN sent">
+    <div class="pin-modal-sheet neu-card">
+      <div class="pin-modal-badge">1-to-1 PIN Request Sent</div>
+      <h3>Waiting for <span id="pinSentTarget">Peer Device</span></h3>
+      <p class="panel-caption">Ask the other device to enter this 4-digit PIN to connect securely:</p>
+      <div class="pin-digits-well">
+        <div id="pinSentDigits" class="pin-digits-text" aria-label="4-digit pairing PIN">----</div>
+      </div>
+      <div id="pinSentTimer" class="pin-timer-text">Expires in 60s</div>
+      <button id="cancelPinRequestBtn" type="button" class="btn btn-danger-ghost btn-full">Cancel Request</button>
+    </div>
+  </div>
+
+  <!-- Incoming 4-Digit PIN Verification Modal -->
+  <div id="pinIncomingModal" class="pin-modal hidden" role="dialog" aria-modal="true" aria-label="Incoming pairing request">
+    <div class="pin-modal-sheet neu-card">
+      <div class="pin-modal-badge pin-badge-incoming">Incoming Pair Request</div>
+      <h3><span id="pinIncomingFrom">Peer Device</span> wants to connect</h3>
+      <p class="panel-caption">Enter the 4-digit PIN shown on their screen (only 1 device connects at a time):</p>
+      <form id="pinVerifyForm" class="pin-verify-form" autocomplete="off">
+        <input
+          id="pinVerifyInput"
+          type="text"
+          class="pin-input-field"
+          maxlength="4"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          placeholder="0000"
+          aria-label="Enter 4-digit pairing PIN"
+        />
+        <div id="pinVerifyError" class="pin-error-text hidden" role="alert"></div>
+        <div class="pin-modal-actions">
+          <button id="declinePinBtn" type="button" class="btn btn-danger-ghost">Decline</button>
+          <button id="confirmPinBtn" type="submit" class="btn btn-primary">Verify &amp; Connect</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="app-shell">
     <!-- Top Neumorphic Header -->
     <header class="topbar neu-card">
@@ -375,6 +415,59 @@
         </div>
 
         <div id="pairingBody" class="pairing-body">
+          <!-- Tile 0: Available Nearby Devices (Wi-Fi / Hotspot / Bluetooth) with 4-Digit PIN & 1-to-1 Lock -->
+          <div id="nearbyDevicesCard" class="neu-card nearby-tile">
+            <div class="tile-header">
+              <div class="nearby-title-wrap">
+                <span class="radar-dot" aria-hidden="true"></span>
+                <span class="micro-label">AVAILABLE DEVICES</span>
+                <span id="nearbyCountBadge" class="count-pill">0</span>
+              </div>
+              <button id="scanNearbyBtn" type="button" class="btn btn-neu btn-xs" title="Scan nearby devices">
+                Scan
+              </button>
+            </div>
+
+            <div class="device-name-row">
+              <input
+                id="myDeviceNameInput"
+                type="text"
+                class="device-name-input"
+                maxlength="32"
+                placeholder="Your device name"
+                aria-label="Your device name"
+              />
+              <span class="lock-1to1-badge" title="Only 1 device can connect at a time">1-to-1 Lock</span>
+            </div>
+
+            <div class="transport-tabs" role="tablist" aria-label="Connection mode">
+              <button type="button" class="transport-tab is-active" data-transport="wifi" role="tab" aria-selected="true">Wi-Fi</button>
+              <button type="button" class="transport-tab" data-transport="hotspot" role="tab" aria-selected="false">Hotspot</button>
+              <button type="button" class="transport-tab" data-transport="bluetooth" role="tab" aria-selected="false">Bluetooth</button>
+            </div>
+
+            <div id="hotspotModeHint" class="hotspot-hint-bar hidden">
+              <span id="hotspotHintText">Hotspot active: tap Scan to see phones/PCs on this hotspot.</span>
+              <button id="hotspotOpenIpBtn" type="button" class="btn btn-neu btn-xs">Local IP Mode</button>
+            </div>
+
+            <div id="nearbyDevicesList" class="nearby-list" role="list">
+              <div id="nearbyEmptyState" class="nearby-empty">
+                Scanning for devices on your Wi-Fi / Hotspot…
+              </div>
+            </div>
+
+            <div id="bluetoothPanel" class="bt-panel hidden">
+              <div id="bluetoothStatusText" class="bt-status-text">Bluetooth paired devices (Android App)</div>
+              <div id="bluetoothDeviceList" class="nearby-list" role="list"></div>
+              <div class="bt-actions">
+                <button id="scanBtBtn" type="button" class="btn btn-neu btn-xs">Scan Paired</button>
+                <button id="openBtSettingsBtn" type="button" class="btn btn-neu btn-xs">BT Settings</button>
+                <button id="shareBtFileBtn" type="button" class="btn btn-primary btn-xs">Send via Bluetooth</button>
+              </div>
+            </div>
+          </div>
+
           <!-- Tile 1: Sculpted Room Code -->
           <div class="neu-card room-code-tile">
             <div class="tile-header">

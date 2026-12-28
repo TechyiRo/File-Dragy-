@@ -392,6 +392,136 @@ async function runTests() {
     assert.strictEqual(sPollA2.payload.answer, null);
     assert.deepStrictEqual(sPollA2.payload.peerIce, []);
 
+    // 6. Test Vercel Nearby Discovery & 4-Digit PIN 1-to-1 Lock (/api/nearby.js)
+    const nearbyHandler = require('../api/nearby');
+    async function invokeNearby(method, urlPath, body = null, ip = '203.0.113.42') {
+      let statusCode = 200;
+      let payload = null;
+      const req = { method, url: urlPath, body, headers: { 'x-forwarded-for': ip } };
+      const res = {
+        setHeader() {},
+        status(code) { statusCode = code; return this; },
+        json(data) { payload = data; },
+        end() {},
+      };
+      await nearbyHandler(req, res);
+      return { statusCode, payload };
+    }
+
+    const nA = await invokeNearby('GET', '/api/nearby?clientId=pc-1&deviceName=Laptop&deviceKind=desktop&mode=wifi');
+    assert.strictEqual(nA.payload.ok, true);
+    assert.strictEqual(nA.payload.devices.length, 0);
+
+    const nB = await invokeNearby('GET', '/api/nearby?clientId=mob-1&deviceName=Android&deviceKind=mobile&mode=hotspot');
+    assert.strictEqual(nB.payload.devices.length, 1);
+    assert.strictEqual(nB.payload.devices[0].clientId, 'pc-1');
+
+    const nReq = await invokeNearby('POST', '/api/nearby', {
+      action: 'request',
+      clientId: 'mob-1',
+      deviceName: 'Android',
+      deviceKind: 'mobile',
+      toId: 'pc-1',
+    });
+    assert.strictEqual(nReq.payload.ok, true);
+    assert.match(nReq.payload.pin, /^\d{4}$/);
+
+    // Target sees incoming request WITHOUT PIN leaked
+    const nAPoll = await invokeNearby('GET', '/api/nearby?clientId=pc-1&deviceName=Laptop&deviceKind=desktop&mode=wifi');
+    assert.ok(nAPoll.payload.incomingRequest);
+    assert.strictEqual(nAPoll.payload.incomingRequest.requestId, nReq.payload.requestId);
+    assert.strictEqual(nAPoll.payload.incomingRequest.pin, undefined);
+
+    // Wrong PIN rejected
+    const nWrong = await invokeNearby('POST', '/api/nearby', {
+      action: 'verify-pin',
+      clientId: 'pc-1',
+      requestId: nReq.payload.requestId,
+      pin: nReq.payload.pin === '0000' ? '1111' : '0000',
+    });
+    assert.strictEqual(nWrong.payload.ok, false);
+    assert.strictEqual(nWrong.payload.code, 'WRONG_PIN');
+
+    // Correct PIN accepted and locks BOTH devices 1-to-1
+    const nOk = await invokeNearby('POST', '/api/nearby', {
+      action: 'verify-pin',
+      clientId: 'pc-1',
+      requestId: nReq.payload.requestId,
+      pin: nReq.payload.pin,
+    });
+    assert.strictEqual(nOk.payload.ok, true);
+    assert.strictEqual(nOk.payload.status, 'accepted');
+    assert.match(nOk.payload.roomCode, /^[A-Z0-9]{6}$/);
+
+    const nBPollAccepted = await invokeNearby('GET', '/api/nearby?clientId=mob-1&deviceName=Android&deviceKind=mobile&mode=hotspot');
+    assert.strictEqual(nBPollAccepted.payload.outgoingRequest.status, 'accepted');
+    assert.strictEqual(nBPollAccepted.payload.outgoingRequest.roomCode, nOk.payload.roomCode);
+
+    // Third device C cannot connect to locked A or B (1-to-1 exclusive lock)
+    await invokeNearby('GET', '/api/nearby?clientId=tab-1&deviceName=Tablet&deviceKind=mobile&mode=wifi');
+    const nBlocked = await invokeNearby('POST', '/api/nearby', {
+      action: 'request',
+      clientId: 'tab-1',
+      deviceName: 'Tablet',
+      deviceKind: 'mobile',
+      toId: 'pc-1',
+    });
+    assert.strictEqual(nBlocked.payload.ok, false);
+    assert.strictEqual(nBlocked.payload.code, 'TARGET_BUSY');
+
+    // 7. Test Local WebSocket Nearby Discovery, PIN Request & 1-to-1 Lock
+    const wsA = await connectWs(baseWs);
+    const wsB = await connectWs(baseWs);
+    const wsC = await connectWs(baseWs);
+
+    wsA.send(JSON.stringify({ type: 'presence', clientId: 'lan-a', deviceName: 'Office PC', deviceKind: 'desktop', mode: 'wifi' }));
+    await wsA.nextMessage(); // nearby-devices []
+    wsB.send(JSON.stringify({ type: 'presence', clientId: 'lan-b', deviceName: 'My Phone', deviceKind: 'mobile', mode: 'hotspot' }));
+    const [aList, bList] = await Promise.all([wsA.nextMessage(), wsB.nextMessage()]);
+    assert.strictEqual(aList.type, 'nearby-devices');
+    assert.strictEqual(aList.devices[0].clientId, 'lan-b');
+    assert.strictEqual(bList.devices[0].clientId, 'lan-a');
+
+    wsC.send(JSON.stringify({ type: 'presence', clientId: 'lan-c', deviceName: 'Guest Tab', deviceKind: 'mobile', mode: 'wifi' }));
+    await Promise.all([wsA.nextMessage(), wsB.nextMessage(), wsC.nextMessage()]);
+
+    wsB.send(JSON.stringify({ type: 'pair-request', toId: 'lan-a' }));
+    const [bSent, aInc] = await Promise.all([wsB.nextMessage(), wsA.nextMessage()]);
+    assert.strictEqual(bSent.type, 'pair-request-sent');
+    assert.match(bSent.pin, /^\d{4}$/);
+    assert.strictEqual(aInc.type, 'pair-request-incoming');
+    assert.strictEqual(aInc.pin, undefined);
+
+    // Wrong PIN fails
+    wsA.send(JSON.stringify({ type: 'pair-verify-pin', requestId: aInc.requestId, pin: bSent.pin === '9999' ? '8888' : '9999' }));
+    const aPinErr = await wsA.nextMessage();
+    assert.strictEqual(aPinErr.type, 'pair-pin-error');
+
+    // Correct PIN approves both
+    wsA.send(JSON.stringify({ type: 'pair-verify-pin', requestId: aInc.requestId, pin: bSent.pin }));
+    const [bApp, aApp] = await Promise.all([wsB.nextMessage(), wsA.nextMessage()]);
+    assert.strictEqual(bApp.type, 'pair-approved');
+    assert.strictEqual(aApp.type, 'pair-approved');
+    assert.strictEqual(bApp.roomCode, aApp.roomCode);
+
+    // Both join approved room -> C receives busy:true and is blocked with TARGET_BUSY
+    wsA.send(JSON.stringify({ type: 'join', room: aApp.roomCode, clientId: 'lan-a', deviceName: 'Office PC' }));
+    await wsA.nextMessage();
+    wsB.send(JSON.stringify({ type: 'join', room: bApp.roomCode, clientId: 'lan-b', deviceName: 'My Phone' }));
+    await new Promise((r) => setTimeout(r, 60));
+
+    wsC.send(JSON.stringify({ type: 'pair-request', toId: 'lan-a' }));
+    let wsCErr = await wsC.nextMessage();
+    while (wsCErr.type === 'nearby-devices') {
+      wsCErr = await wsC.nextMessage();
+    }
+    assert.strictEqual(wsCErr.type, 'pair-error');
+    assert.strictEqual(wsCErr.code, 'TARGET_BUSY');
+
+    wsA.close();
+    wsB.close();
+    wsC.close();
+
     console.log('ALL SIGNALING, VERCEL SHARED CACHE, LOCAL TCP/UDP TURN RELAY & ZERO-STORAGE TESTS PASSED!');
   } finally {
     turnServer.close();

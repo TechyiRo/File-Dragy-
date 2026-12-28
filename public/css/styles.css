@@ -3424,3 +3424,335 @@ a.btn {
     font-size: 16px;
   }
 }
+
+/* ============================================================
+   Available Devices Radar + 1-to-1 PIN Verification Modals
+   ============================================================ */
+.nearby-tile {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.nearby-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.radar-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.85);
+  flex-shrink: 0;
+  animation: radarPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes radarPulse {
+  0%, 100% { transform: scale(0.9); opacity: 0.7; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+
+.device-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.device-name-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-surface);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  padding: 8px 11px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  box-shadow: var(--neu-inset);
+  outline: none;
+}
+
+.device-name-input:focus {
+  border-color: rgba(34, 211, 238, 0.45);
+}
+
+.lock-1to1-badge {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #34d399;
+  background: var(--bg-surface);
+  box-shadow: var(--neu-inset);
+  padding: 5px 9px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.transport-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  box-shadow: var(--neu-inset);
+}
+
+.transport-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 7px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-tactile);
+  white-space: nowrap;
+}
+
+.transport-tab:hover {
+  color: var(--text-primary);
+}
+
+.transport-tab.is-active {
+  background: var(--bg-surface-hi, #242936);
+  color: var(--accent-cyan);
+  box-shadow: var(--neu-raised-sm, var(--neu-raised));
+}
+
+.hotspot-hint-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  font-size: 0.72rem;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.nearby-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.nearby-empty {
+  padding: 14px 10px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  box-shadow: var(--neu-inset);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  text-align: center;
+  line-height: 1.4;
+}
+
+.nearby-device-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  box-shadow: var(--neu-raised-sm, var(--neu-raised));
+  transition: transform 0.2s var(--ease-tactile);
+}
+
+.nearby-device-card.is-busy {
+  opacity: 0.65;
+}
+
+.nearby-dev-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.nearby-dev-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--bg-surface);
+  box-shadow: var(--neu-inset);
+  color: var(--accent-cyan);
+  flex-shrink: 0;
+}
+
+.nearby-dev-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.nearby-dev-text {
+  min-width: 0;
+}
+
+.nearby-dev-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nearby-dev-meta {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  text-transform: capitalize;
+}
+
+.nearby-dev-meta.is-busy-label {
+  color: #f59e0b;
+}
+
+.bt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.bt-status-text {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.bt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+/* PIN Request & Verification Modals */
+.pin-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(11, 14, 21, 0.78);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.pin-modal-sheet {
+  width: min(360px, 100%);
+  padding: 22px 20px;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  animation: popIn 0.24s var(--ease-tactile);
+}
+
+.pin-modal-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(34, 211, 238, 0.14);
+  color: var(--accent-cyan);
+}
+
+.pin-badge-incoming {
+  background: rgba(129, 140, 248, 0.18);
+  color: #a5b4fc;
+}
+
+.pin-digits-well {
+  width: 100%;
+  padding: 16px 12px;
+  border-radius: 18px;
+  background: var(--bg-surface);
+  box-shadow: var(--neu-inset-deep);
+}
+
+.pin-digits-text {
+  font-family: var(--font-mono);
+  font-size: clamp(2rem, 10vw, 2.75rem);
+  font-weight: 800;
+  letter-spacing: 0.34em;
+  padding-left: 0.34em;
+  background: var(--accent-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.pin-timer-text {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.pin-verify-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.pin-input-field {
+  width: 100%;
+  padding: 14px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-surface);
+  box-shadow: var(--neu-inset-deep);
+  font-family: var(--font-mono);
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: 0.34em;
+  padding-left: 0.34em;
+  text-align: center;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.pin-input-field:focus {
+  border-color: rgba(34, 211, 238, 0.6);
+}
+
+.pin-error-text {
+  font-size: 0.76rem;
+  color: #f87171;
+  font-weight: 600;
+}
+
+.pin-modal-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .device-name-input {
+    font-size: 16px;
+  }
+  .hotspot-hint-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
