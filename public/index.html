@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#1e222b" />
+  <meta name="theme-color" content="#16181d" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -221,31 +221,6 @@
     </div>
   </div>
 
-  <!-- In-App Camera QR Scanner Modal (for Android App & Mobile PWA) -->
-  <div id="qrScannerModal" class="qr-scanner-modal hidden" role="dialog" aria-modal="true" aria-label="Scan desktop QR code">
-    <div class="qr-scanner-sheet neu-card">
-      <div class="qr-scanner-header">
-        <div>
-          <h3>Scan Desktop QR Code</h3>
-          <p class="panel-caption">Hold 20–30 cm away · Tap video to refocus</p>
-        </div>
-        <button id="closeQrScannerBtn" type="button" class="btn-icon" aria-label="Close scanner">×</button>
-      </div>
-      <div class="qr-video-frame" id="qrVideoFrame">
-        <video id="qrScannerVideo" playsinline autoplay muted></video>
-        <div class="qr-reticle" aria-hidden="true">
-          <div class="qr-reticle-beam"></div>
-        </div>
-        <div id="qrFocusRing" class="qr-focus-ring" aria-hidden="true"></div>
-      </div>
-      <div class="qr-scanner-controls">
-        <button id="switchQrCamBtn" type="button" class="btn btn-neu btn-xs hidden">Switch Lens</button>
-        <button id="torchQrBtn" type="button" class="btn btn-neu btn-xs hidden">Flashlight</button>
-      </div>
-      <p id="qrScannerStatus" class="qr-scanner-status">Starting HD autofocus camera…</p>
-    </div>
-  </div>
-
   <!-- Toast Stack -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
@@ -405,7 +380,7 @@
         <div class="neu-card pairing-mobile-bar mobile-only">
           <div class="pairing-mobile-text">
             <h2>Pair Devices</h2>
-            <p class="panel-caption">Scan QR or enter 6-char code</p>
+            <p class="panel-caption">Select a nearby device &amp; verify PIN</p>
           </div>
           <button id="togglePairingBtn" type="button" class="btn-icon" aria-expanded="true" title="Toggle pairing panel">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -415,7 +390,7 @@
         </div>
 
         <div id="pairingBody" class="pairing-body">
-          <!-- Tile 0: Available Nearby Devices (Wi-Fi / Hotspot / Bluetooth) with 4-Digit PIN & 1-to-1 Lock -->
+          <!-- ONLY Available Nearby Devices Pairing (Wi-Fi / Hotspot / Bluetooth) -->
           <div id="nearbyDevicesCard" class="neu-card nearby-tile">
             <div class="tile-header">
               <div class="nearby-title-wrap">
@@ -428,16 +403,22 @@
               </button>
             </div>
 
-            <div class="device-name-row">
-              <input
-                id="myDeviceNameInput"
-                type="text"
-                class="device-name-input"
-                maxlength="32"
-                placeholder="Your device name"
-                aria-label="Your device name"
-              />
-              <span class="lock-1to1-badge" title="Only 1 device can connect at a time">1-to-1 Lock</span>
+            <div class="device-name-block">
+              <div class="device-name-label-row">
+                <label for="myDeviceNameInput" class="micro-label">YOUR DEVICE NAME (SAVED)</label>
+                <span class="lock-1to1-badge" title="Only 1 device can connect at a time">1-to-1 Lock</span>
+              </div>
+              <div class="device-name-row">
+                <input
+                  id="myDeviceNameInput"
+                  type="text"
+                  class="device-name-input"
+                  maxlength="32"
+                  placeholder="Enter your device name"
+                  aria-label="Your device name"
+                />
+                <button id="saveDeviceNameBtn" type="button" class="btn btn-primary btn-xs device-name-save-btn">Save</button>
+              </div>
             </div>
 
             <div class="transport-tabs" role="tablist" aria-label="Connection mode">
@@ -450,6 +431,19 @@
               <span id="hotspotHintText">Hotspot active: tap Scan to see phones/PCs on this hotspot.</span>
               <button id="hotspotOpenIpBtn" type="button" class="btn btn-neu btn-xs">Local IP Mode</button>
             </div>
+
+            <form id="offlineHostForm" class="offline-host-form hidden" autocomplete="off">
+              <input
+                id="offlineHostInput"
+                type="text"
+                class="code-input offline-host-input"
+                placeholder="Laptop IP e.g. 10.128.24.231:3000"
+                aria-label="Laptop local Wi-Fi or Hotspot IP address"
+                spellcheck="false"
+                inputmode="url"
+              />
+              <button type="submit" class="btn btn-primary btn-xs">Go</button>
+            </form>
 
             <div id="nearbyDevicesList" class="nearby-list" role="list">
               <div id="nearbyEmptyState" class="nearby-empty">
@@ -466,120 +460,15 @@
                 <button id="shareBtFileBtn" type="button" class="btn btn-primary btn-xs">Send via Bluetooth</button>
               </div>
             </div>
-          </div>
-
-          <!-- Tile 1: Sculpted Room Code -->
-          <div class="neu-card room-code-tile">
-            <div class="tile-header">
-              <span class="micro-label">ROOM CODE</span>
-              <button id="newRoomBtn" type="button" class="btn btn-neu btn-xs" title="Generate a new room code">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="23 4 23 10 17 10" />
-                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                </svg>
-                New
-              </button>
-            </div>
-
-            <div class="room-code-well">
-              <div id="roomCodeDisplay" class="room-code-digits" aria-label="Room code">------</div>
-            </div>
-
-            <div class="room-code-actions">
-              <button id="copyCodeBtn" type="button" class="btn btn-neu btn-sm">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                </svg>
-                Copy Code
-              </button>
-              <button id="copyLinkBtn" type="button" class="btn btn-neu btn-sm">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                </svg>
-                Copy Link
-              </button>
-            </div>
-          </div>
-
-          <!-- Tile 2: Sculpted QR Scanner -->
-          <div class="neu-card qr-tile">
-            <div class="tile-header">
-              <span class="micro-label">SCAN TO PAIR</span>
-              <span class="qr-pill">1-Sec Connect</span>
-            </div>
-
-            <div class="qr-section">
-              <div class="qr-frame-outer">
-                <div class="qr-frame" id="qrContainer" aria-label="QR code for pairing">
-                  <div class="qr-skeleton"></div>
-                </div>
-                <div class="qr-scan-beam" aria-hidden="true"></div>
-              </div>
-              <p class="qr-hint">Point your phone camera at this QR code to pair instantly</p>
-
-              <!-- LAN IP selector when accessed on localhost -->
-              <div id="lanSelectorWrap" class="lan-selector hidden">
-                <label for="lanAddressSelect" class="micro-label">WI-FI NETWORK</label>
-                <select id="lanAddressSelect" class="select-input"></select>
-              </div>
-              <div id="shareUrlPreview" class="share-url-preview" title="Pairing URL"></div>
-            </div>
-          </div>
-
-          <!-- Tile 3: Manual Join & Trust Chips -->
-          <div class="neu-card join-tile">
-            <span class="micro-label">JOIN EXISTING ROOM</span>
-            <form id="joinRoomForm" class="join-form" autocomplete="off">
-              <input
-                id="joinRoomInput"
-                type="text"
-                class="code-input"
-                maxlength="6"
-                placeholder="6-char code"
-                aria-label="Enter 6-character room code"
-                spellcheck="false"
-                autocapitalize="characters"
-                enterkeyhint="go"
-              />
-              <button id="joinRoomBtn" type="submit" class="btn btn-primary">Pair</button>
-            </form>
-
-            <button id="scanQrBtn" type="button" class="btn btn-neu btn-full mobile-only">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="7" height="7" />
-                <rect x="14" y="3" width="7" height="7" />
-                <rect x="3" y="14" width="7" height="7" />
-                <path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6" />
-              </svg>
-              Scan QR Code with Camera
-            </button>
-
-            <button id="offlineToggleBtn" type="button" class="text-btn offline-toggle-btn">
-              ⚡ Offline Hotspot / Local Wi-Fi IP
-            </button>
-            <form id="offlineHostForm" class="offline-host-form hidden" autocomplete="off">
-              <input
-                id="offlineHostInput"
-                type="text"
-                class="code-input offline-host-input"
-                placeholder="Laptop IP e.g. 10.128.24.231:3000"
-                aria-label="Laptop local Wi-Fi or Hotspot IP address"
-                spellcheck="false"
-                inputmode="url"
-              />
-              <button type="submit" class="btn btn-neu btn-sm">Go</button>
-            </form>
 
             <button id="disconnectPeerBtn" type="button" class="btn btn-danger-ghost btn-full hidden">
-              Leave Room &amp; Disconnect
+              Disconnect Peer
             </button>
 
             <div class="trust-pills">
               <span class="trust-chip"><i class="trust-dot"></i>DTLS</span>
               <span class="trust-chip"><i class="trust-dot"></i>0 KB Cloud</span>
-              <span class="trust-chip"><i class="trust-dot"></i>⚡ Turbo 4 MB Pipe</span>
+              <span class="trust-chip"><i class="trust-dot"></i>Turbo 4 MB Pipe</span>
             </div>
           </div>
         </div>
@@ -625,7 +514,7 @@
 
               <h2 id="dropZoneTitle">Waiting for peer device…</h2>
               <p id="dropZoneSubtitle" class="drop-subtitle">
-                Scan the QR code on your phone or enter the 6-character code to unlock direct transfers.
+                Select an available device on the left and confirm the 4-digit PIN to unlock direct transfers.
               </p>
 
               <div class="drop-actions">

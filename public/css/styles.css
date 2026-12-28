@@ -4,26 +4,26 @@
    ============================================================ */
 
 :root {
-  /* Core Matte Neumorphic Surface */
-  --bg-surface: #1e222b;
-  --bg-surface-soft: #222731;
-  --bg-surface-deep: #191d25;
+  /* Core Matte Obsidian Black Neumorphism Surface */
+  --bg-surface: #16181d;
+  --bg-surface-soft: #1c1f26;
+  --bg-surface-deep: #111318;
 
-  /* Paired Soft UI Shadows (Light Top-Left + Deep Bottom-Right) */
+  /* Paired Soft UI Shadows (Black Obsidian Extrusion & Recess) */
   --shadow-light: rgba(255, 255, 255, 0.055);
-  --shadow-light-strong: rgba(255, 255, 255, 0.08);
-  --shadow-dark: rgba(8, 10, 15, 0.68);
-  --shadow-dark-deep: rgba(6, 8, 13, 0.82);
+  --shadow-light-strong: rgba(255, 255, 255, 0.09);
+  --shadow-dark: rgba(0, 0, 0, 0.82);
+  --shadow-dark-deep: rgba(0, 0, 0, 0.92);
 
   --neu-raised:
     -7px -7px 16px var(--shadow-light),
-    8px 8px 18px var(--shadow-dark);
+    8px 8px 20px var(--shadow-dark);
   --neu-raised-sm:
     -4px -4px 10px var(--shadow-light),
     5px 5px 12px var(--shadow-dark);
   --neu-raised-hover:
     -9px -9px 20px var(--shadow-light-strong),
-    10px 10px 22px var(--shadow-dark-deep);
+    10px 10px 24px var(--shadow-dark-deep);
   --neu-inset:
     inset -4px -4px 10px var(--shadow-light),
     inset 5px 5px 12px var(--shadow-dark);
@@ -31,16 +31,31 @@
     inset -6px -6px 14px var(--shadow-light),
     inset 7px 7px 16px var(--shadow-dark-deep);
 
-  --neu-border: 1px solid rgba(255, 255, 255, 0.035);
+  --neu-border: 1px solid rgba(255, 255, 255, 0.045);
 
-  /* Typography & Accent LEDs */
-  --text-primary: #eef2f8;
-  --text-secondary: #98a4b8;
-  --text-muted: #6c778c;
+  /* Porcelain White Soft UI Neumorphism Tokens */
+  --neu-white-bg: #ebeef3;
+  --neu-white-raised:
+    -6px -6px 13px #ffffff,
+    6px 6px 14px rgba(145, 156, 173, 0.56);
+  --neu-white-raised-sm:
+    -3px -3px 7px #ffffff,
+    4px 4px 9px rgba(145, 156, 173, 0.52);
+  --neu-white-inset:
+    inset -3px -3px 7px #ffffff,
+    inset 4px 4px 9px rgba(145, 156, 173, 0.55);
+  --neu-white-inset-deep:
+    inset -5px -5px 11px #ffffff,
+    inset 6px 6px 13px rgba(138, 150, 168, 0.62);
 
-  --accent-cyan: #22d3ee;
-  --accent-indigo: #818cf8;
-  --accent-grad: linear-gradient(135deg, #22d3ee 0%, #818cf8 100%);
+  /* High-Contrast Typography & Monochrome Accents */
+  --text-primary: #f5f7fa;
+  --text-secondary: #a1a8b5;
+  --text-muted: #6e7685;
+
+  --accent-cyan: #f5f7fa;
+  --accent-indigo: #cfd5df;
+  --accent-grad: linear-gradient(135deg, #ffffff 0%, #c8cdd6 100%);
 
   --status-connected: #10b981;
   --status-pairing: #38bdf8;
@@ -3755,4 +3770,362 @@ a.btn {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* ============================================================
+   True White & Black Soft-UI Neumorphism Theme
+   Obsidian Black (#16181d) + Porcelain White (#ebeef3)
+   ============================================================ */
+.device-name-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.device-name-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.device-name-save-btn {
+  flex-shrink: 0;
+  min-width: 66px;
+  height: 38px;
+  padding: 0 15px;
+}
+
+/* --- Dark Obsidian Neumorphism Controls --- */
+.neu-card {
+  background: linear-gradient(145deg, #191c22 0%, #14161b 100%);
+  border: var(--neu-border);
+  box-shadow: var(--neu-raised);
+}
+
+.status-pill,
+.progress-track {
+  background: var(--bg-surface);
+  box-shadow: var(--neu-inset-deep);
+  border: none;
+}
+
+.peer-chip {
+  background: linear-gradient(145deg, #1b1e25 0%, #14161b 100%);
+  box-shadow: var(--neu-raised-sm);
+  border: var(--neu-border);
+}
+
+.btn-primary {
+  background: linear-gradient(145deg, #ffffff 0%, #dde1e8 100%);
+  color: #121418;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    -4px -4px 12px rgba(255, 255, 255, 0.08),
+    6px 6px 16px rgba(0, 0, 0, 0.75),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.95);
+  font-weight: 750;
+  transition: transform 0.16s var(--ease-tactile), box-shadow 0.18s var(--ease-tactile), filter 0.18s ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.03);
+  transform: translateY(-1px);
+  box-shadow:
+    -5px -5px 14px rgba(255, 255, 255, 0.11),
+    8px 8px 20px rgba(0, 0, 0, 0.85),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.95);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+  background: linear-gradient(145deg, #d7dce4 0%, #f1f3f6 100%);
+  box-shadow:
+    inset -3px -3px 6px rgba(255, 255, 255, 0.85),
+    inset 4px 4px 8px rgba(120, 130, 148, 0.55);
+}
+
+.btn-primary:disabled {
+  background: var(--bg-surface);
+  border: var(--neu-border);
+  color: rgba(255, 255, 255, 0.36);
+  box-shadow: var(--neu-inset);
+}
+
+.btn-neu {
+  background: linear-gradient(145deg, #1b1e25 0%, #14161b 100%);
+  color: #f5f7fa;
+  border: var(--neu-border);
+  box-shadow: var(--neu-raised-sm);
+  transition: transform 0.16s var(--ease-tactile), box-shadow 0.18s var(--ease-tactile);
+}
+
+.btn-neu:hover:not(:disabled) {
+  box-shadow: var(--neu-raised-hover);
+  transform: translateY(-1px);
+}
+
+.btn-neu:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: var(--neu-inset);
+}
+
+.badge-subtle,
+.count-pill {
+  background: linear-gradient(145deg, #f4f6f9 0%, #d8dde6 100%);
+  color: #121418;
+  box-shadow:
+    -2px -2px 5px rgba(255, 255, 255, 0.08),
+    3px 3px 8px rgba(0, 0, 0, 0.65);
+  font-weight: 800;
+}
+
+.progress-fill {
+  background: linear-gradient(90deg, #cfd5df 0%, #ffffff 100%);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+}
+
+/* --- Porcelain White Soft-UI Neumorphism Cards --- */
+.nearby-tile,
+.pin-modal-sheet,
+.pairing-mobile-bar {
+  background: var(--neu-white-bg);
+  color: #14171f;
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  box-shadow:
+    0 20px 42px rgba(0, 0, 0, 0.72),
+    -4px -4px 12px rgba(255, 255, 255, 0.05),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.95),
+    inset -2px -2px 5px rgba(145, 156, 173, 0.35);
+}
+
+.nearby-tile .micro-label,
+.pin-modal-sheet .panel-caption,
+.pairing-mobile-bar .panel-caption {
+  color: #545c6b;
+}
+
+.nearby-tile h2,
+.nearby-tile h3,
+.pin-modal-sheet h3,
+.pairing-mobile-bar h2 {
+  color: #121418;
+}
+
+.nearby-tile .radar-dot {
+  background: linear-gradient(145deg, #252832 0%, #111318 100%);
+  box-shadow:
+    -2px -2px 4px #ffffff,
+    2px 2px 5px rgba(120, 130, 148, 0.65);
+}
+
+.nearby-tile .count-pill,
+.nearby-tile .lock-1to1-badge,
+.pin-modal-badge,
+.pin-badge-incoming {
+  background: linear-gradient(145deg, #252832 0%, #111318 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    -2px -2px 5px #ffffff,
+    3px 3px 7px rgba(120, 130, 148, 0.58);
+}
+
+/* Recessed Porcelain White Wells & Inputs */
+.nearby-tile .device-name-input,
+.nearby-tile .offline-host-input,
+.nearby-tile .transport-tabs,
+.nearby-tile .hotspot-hint-bar,
+.nearby-tile .nearby-empty,
+.pin-digits-well,
+.pin-input-field {
+  background: var(--neu-white-bg);
+  color: #121418;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: var(--neu-white-inset);
+}
+
+.pin-digits-well,
+.pin-input-field {
+  box-shadow: var(--neu-white-inset-deep);
+}
+
+.nearby-tile .device-name-input::placeholder,
+.nearby-tile .offline-host-input::placeholder {
+  color: #7c8596;
+}
+
+.nearby-tile .device-name-input:focus,
+.nearby-tile .offline-host-input:focus,
+.pin-input-field:focus {
+  box-shadow:
+    var(--neu-white-inset-deep),
+    0 0 0 2px rgba(20, 23, 31, 0.25);
+  border-color: rgba(20, 23, 31, 0.35);
+}
+
+.nearby-tile .nearby-empty {
+  color: #545c6b;
+}
+
+/* Extruded Porcelain Device Cards, Secondary Buttons & Chips */
+.nearby-tile .nearby-device-card,
+.nearby-tile .btn-neu,
+.nearby-tile .trust-chip,
+.pairing-mobile-bar .btn-icon {
+  background: var(--neu-white-bg);
+  color: #14171f;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: var(--neu-white-raised-sm);
+  transition: transform 0.16s var(--ease-tactile), box-shadow 0.18s var(--ease-tactile);
+}
+
+.nearby-tile .btn-neu:hover:not(:disabled),
+.pairing-mobile-bar .btn-icon:hover {
+  box-shadow: var(--neu-white-raised);
+  transform: translateY(-1px);
+}
+
+.nearby-tile .btn-neu:active:not(:disabled),
+.pairing-mobile-bar .btn-icon:active {
+  box-shadow: var(--neu-white-inset);
+  transform: translateY(1px) scale(0.98);
+}
+
+.nearby-tile .nearby-dev-name {
+  color: #121418;
+}
+
+.nearby-tile .nearby-dev-meta {
+  color: #545c6b;
+}
+
+.nearby-tile .nearby-dev-meta.is-busy-label {
+  color: #b45309;
+  font-weight: 700;
+}
+
+.nearby-tile .bt-status-text {
+  color: #545c6b;
+}
+
+/* Extruded Obsidian Black 3D Controls inside White Cards */
+.nearby-tile .btn-primary,
+.pin-modal-sheet .btn-primary,
+.nearby-tile .transport-tab.is-active,
+.nearby-tile .nearby-dev-icon {
+  background: linear-gradient(145deg, #252832 0%, #111318 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    -3px -3px 7px #ffffff,
+    4px 4px 10px rgba(110, 120, 138, 0.62),
+    inset 1px 1px 1px rgba(255, 255, 255, 0.16);
+}
+
+.nearby-tile .btn-primary:hover:not(:disabled),
+.pin-modal-sheet .btn-primary:hover:not(:disabled) {
+  background: linear-gradient(145deg, #2f3340 0%, #171a22 100%);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.nearby-tile .btn-primary:active:not(:disabled),
+.pin-modal-sheet .btn-primary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+  box-shadow:
+    inset -2px -2px 5px rgba(255, 255, 255, 0.12),
+    inset 3px 3px 7px rgba(0, 0, 0, 0.8);
+}
+
+.nearby-tile .btn-primary:disabled {
+  background: var(--neu-white-bg);
+  color: #8b94a5;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: var(--neu-white-inset);
+}
+
+.nearby-tile .transport-tab {
+  color: #545c6b;
+  transition: transform 0.16s var(--ease-tactile), box-shadow 0.18s var(--ease-tactile), color 0.18s ease;
+}
+
+.nearby-tile .transport-tab:hover {
+  color: #121418;
+}
+
+.nearby-tile .transport-tab.is-active:hover {
+  color: #ffffff;
+}
+
+/* Porcelain Neumorphic Danger Button */
+.nearby-tile .btn-danger-ghost,
+.pin-modal-sheet .btn-danger-ghost {
+  background: var(--neu-white-bg);
+  color: #b91c1c;
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow: var(--neu-white-raised-sm);
+}
+
+.nearby-tile .btn-danger-ghost:hover,
+.pin-modal-sheet .btn-danger-ghost:hover {
+  box-shadow: var(--neu-white-raised);
+  color: #991b1b;
+}
+
+.nearby-tile .btn-danger-ghost:active,
+.pin-modal-sheet .btn-danger-ghost:active {
+  box-shadow: var(--neu-white-inset);
+}
+
+.nearby-tile .trust-pills {
+  padding-top: 4px;
+}
+
+.nearby-tile .trust-dot {
+  background: #14171f;
+  box-shadow: 0 0 0 2px rgba(20, 23, 31, 0.12);
+}
+
+/* PIN digits sharp obsidian ink inside deep porcelain well */
+.pin-digits-text {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #121418;
+  text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.pin-timer-text {
+  color: #545c6b;
+}
+
+.pin-error-text {
+  color: #b91c1c;
+}
+
+/* Sculpted Drop Basin & Edge Controls (Dark Obsidian Soft UI) */
+.incoming-prompt {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: var(--neu-raised), 0 0 24px -10px rgba(255, 255, 255, 0.22);
+}
+
+.incoming-label,
+.incoming-icon,
+.drop-icon-ring {
+  color: #ffffff;
+}
+
+.drop-zone.is-dragover,
+.drop-zone:not(.is-locked):hover {
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow: var(--neu-raised-hover);
+}
+
+.edge-seg-btn.is-active {
+  background: linear-gradient(145deg, #ffffff 0%, #dce0e7 100%);
+  color: #121418;
+  box-shadow:
+    -2px -2px 6px rgba(255, 255, 255, 0.1),
+    4px 4px 10px rgba(0, 0, 0, 0.72);
 }

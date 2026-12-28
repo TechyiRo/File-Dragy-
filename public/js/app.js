@@ -98,6 +98,7 @@ const el = {
   nearbyCountBadge: document.getElementById('nearbyCountBadge'),
   scanNearbyBtn: document.getElementById('scanNearbyBtn'),
   myDeviceNameInput: document.getElementById('myDeviceNameInput'),
+  saveDeviceNameBtn: document.getElementById('saveDeviceNameBtn'),
   transportTabs: Array.from(document.querySelectorAll('.transport-tab')),
   hotspotModeHint: document.getElementById('hotspotModeHint'),
   hotspotHintText: document.getElementById('hotspotHintText'),
@@ -127,6 +128,14 @@ const el = {
 };
 
 function getSavedDeviceName() {
+  try {
+    if (typeof window !== 'undefined' && window.AndroidFileDragy && typeof window.AndroidFileDragy.getSavedDeviceName === 'function') {
+      const nativeName = window.AndroidFileDragy.getSavedDeviceName();
+      if (nativeName && nativeName.trim()) return nativeName.trim().slice(0, 32);
+    }
+  } catch {
+    // Ignore native bridge error
+  }
   try {
     const saved = localStorage.getItem('filedragy_device_name');
     if (saved && saved.trim()) return saved.trim().slice(0, 32);
@@ -186,10 +195,12 @@ function getShareUrl() {
 function renderQrCode() {
   if (!state.roomCode) return;
   const url = getShareUrl();
-  el.shareUrlPreview.textContent = url;
-  el.shareUrlPreview.title = url;
+  if (el.shareUrlPreview) {
+    el.shareUrlPreview.textContent = url;
+    el.shareUrlPreview.title = url;
+  }
 
-  if (typeof window.qrcode === 'function') {
+  if (el.qrContainer && typeof window.qrcode === 'function') {
     try {
       const qr = window.qrcode(0, 'M');
       qr.addData(url);
@@ -224,14 +235,16 @@ async function loadNetworkInfo() {
       }));
       state.selectedShareOrigin = state.lanOrigins[0].origin;
 
-      el.lanAddressSelect.innerHTML = '';
-      for (const opt of state.lanOrigins) {
-        const option = document.createElement('option');
-        option.value = opt.origin;
-        option.textContent = opt.label;
-        el.lanAddressSelect.appendChild(option);
+      if (el.lanAddressSelect) {
+        el.lanAddressSelect.innerHTML = '';
+        for (const opt of state.lanOrigins) {
+          const option = document.createElement('option');
+          option.value = opt.origin;
+          option.textContent = opt.label;
+          el.lanAddressSelect.appendChild(option);
+        }
       }
-      el.lanSelectorWrap.classList.remove('hidden');
+      el.lanSelectorWrap?.classList.remove('hidden');
       renderQrCode();
     }
   } catch {
@@ -299,7 +312,7 @@ function setConnectionState(nextState) {
     hideIncomingBanner();
   } else {
     el.dropZoneTitle.textContent = 'Waiting for peer device…';
-    el.dropZoneSubtitle.textContent = 'Scan the QR code on your phone or enter the 6-character code to unlock direct transfers.';
+    el.dropZoneSubtitle.textContent = 'Select an available device on the left and confirm the 4-digit PIN to unlock direct transfers.';
     hideIncomingBanner();
     if (isMobileViewport()) {
       el.pairingPanel.classList.remove('is-collapsed');
@@ -817,7 +830,9 @@ edgeController = new EdgeTransferController({
 });
 
 function updateRoomDisplay(code) {
-  el.roomCodeDisplay.textContent = code;
+  if (el.roomCodeDisplay) {
+    el.roomCodeDisplay.textContent = code;
+  }
   const url = new URL(window.location.href);
   url.searchParams.set('room', code);
   window.history.replaceState({}, '', url.toString());
@@ -849,13 +864,14 @@ function joinRoom(rawCode, notify = false) {
   }
 }
 
-// Event Listeners — Nearby Available Devices & PIN Pairing
+// Event Listeners — Nearby Available Devices & Permanent Device Name
 if (el.myDeviceNameInput) {
   el.myDeviceNameInput.value = state.deviceName;
-  const saveDeviceName = () => {
+  const saveDeviceName = (showFeedback = false) => {
     const cleaned = el.myDeviceNameInput.value.trim().slice(0, 32);
     if (!cleaned) {
       el.myDeviceNameInput.value = state.deviceName;
+      if (showFeedback) showToast('Enter a valid device name.', 'error');
       return;
     }
     state.deviceName = cleaned;
@@ -865,13 +881,30 @@ if (el.myDeviceNameInput) {
     } catch {
       // Ignore
     }
+    try {
+      if (typeof window !== 'undefined' && window.AndroidFileDragy && typeof window.AndroidFileDragy.saveDeviceName === 'function') {
+        window.AndroidFileDragy.saveDeviceName(cleaned);
+      }
+    } catch {
+      // Ignore
+    }
     nearby?.setDeviceName(cleaned);
+    if (showFeedback) {
+      showToast(`Device name saved as "${cleaned}"`, 'success');
+      if (el.saveDeviceNameBtn) {
+        el.saveDeviceNameBtn.textContent = 'Saved ✓';
+        setTimeout(() => {
+          if (el.saveDeviceNameBtn) el.saveDeviceNameBtn.textContent = 'Save';
+        }, 1500);
+      }
+    }
   };
-  el.myDeviceNameInput.addEventListener('blur', saveDeviceName);
+  el.saveDeviceNameBtn?.addEventListener('click', () => saveDeviceName(true));
+  el.myDeviceNameInput.addEventListener('blur', () => saveDeviceName(false));
   el.myDeviceNameInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      saveDeviceName();
+      saveDeviceName(true);
       el.myDeviceNameInput.blur();
     }
   });
@@ -943,28 +976,28 @@ el.pinVerifyForm?.addEventListener('submit', (e) => {
   nearby?.verifyPin(state.activeIncomingPinReq.requestId, el.pinVerifyInput.value);
 });
 
-// Event Listeners
-el.newRoomBtn.addEventListener('click', () => {
+// Event Listeners (guarded for removed QR/Room Code tiles)
+el.newRoomBtn?.addEventListener('click', () => {
   joinRoom(generateRoomCode(), true);
 });
 
-el.copyCodeBtn.addEventListener('click', async () => {
+el.copyCodeBtn?.addEventListener('click', async () => {
   const ok = await copyToClipboard(state.roomCode);
   showToast(ok ? `Copied room code ${state.roomCode}` : 'Unable to copy room code', ok ? 'success' : 'error');
 });
 
-el.copyLinkBtn.addEventListener('click', async () => {
+el.copyLinkBtn?.addEventListener('click', async () => {
   const url = getShareUrl();
   const ok = await copyToClipboard(url);
   showToast(ok ? 'Copied pairing link to clipboard' : 'Unable to copy pairing link', ok ? 'success' : 'error');
 });
 
-el.lanAddressSelect.addEventListener('change', (e) => {
+el.lanAddressSelect?.addEventListener('change', (e) => {
   state.selectedShareOrigin = e.target.value;
   renderQrCode();
 });
 
-el.joinRoomForm.addEventListener('submit', (e) => {
+el.joinRoomForm?.addEventListener('submit', (e) => {
   e.preventDefault();
   const code = el.joinRoomInput.value.trim().toUpperCase();
   if (code.length !== 6) {
@@ -976,7 +1009,7 @@ el.joinRoomForm.addEventListener('submit', (e) => {
   joinRoom(code, true);
 });
 
-el.joinRoomInput.addEventListener('input', (e) => {
+el.joinRoomInput?.addEventListener('input', (e) => {
   e.target.value = e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6);
 });
 
@@ -1028,7 +1061,7 @@ el.clearCompletedBtn.addEventListener('click', () => {
 // File Selection & Drag-and-Drop
 function triggerFilePicker() {
   if (!p2p.isConnected()) {
-    showToast('Pair a device first using the QR code or 6-character code.', 'info');
+    showToast('Select an available device and verify the 4-digit PIN first.', 'info');
     return;
   }
   el.fileInput.click();

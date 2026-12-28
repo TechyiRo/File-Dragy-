@@ -92,8 +92,8 @@ public class MainActivity extends BridgeActivity {
                 }
         );
 
-        // Dark Neumorphism status & navigation bars (#1e222b with light system icons)
-        int bgColor = Color.parseColor("#1e222b");
+        // Obsidian Black Neumorphism status & navigation bars (#16181d with light system icons)
+        int bgColor = Color.parseColor("#16181d");
         getWindow().setStatusBarColor(bgColor);
         getWindow().setNavigationBarColor(bgColor);
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
@@ -318,6 +318,24 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public String getLocalTurnConfig() {
             return localTurnRelay != null ? localTurnRelay.getIceServerConfigJson() : "";
+        }
+
+        @JavascriptInterface
+        public void saveDeviceName(String name) {
+            if (name == null) return;
+            String cleaned = name.trim();
+            if (cleaned.length() > 32) cleaned = cleaned.substring(0, 32);
+            if (cleaned.isEmpty()) return;
+            getSharedPreferences("filedragy_prefs", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("device_name", cleaned)
+                    .apply();
+        }
+
+        @JavascriptInterface
+        public String getSavedDeviceName() {
+            return getSharedPreferences("filedragy_prefs", Context.MODE_PRIVATE)
+                    .getString("device_name", "");
         }
 
         @JavascriptInterface

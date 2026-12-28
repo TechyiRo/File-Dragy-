@@ -2,7 +2,7 @@
   "appId": "com.filedragy.app",
   "appName": "FileDragy",
   "webDir": "public",
-  "backgroundColor": "#1e222b",
+  "backgroundColor": "#16181d",
   "server": {
     "url": "https://filedragy.vercel.app",
     "cleartext": true,
@@ -10,7 +10,7 @@
     "allowNavigation": ["*"]
   },
   "android": {
-    "backgroundColor": "#1e222b",
+    "backgroundColor": "#16181d",
     "allowMixedContent": true,
     "captureInput": true
   }
