@@ -1,0 +1,28 @@
+{
+  "name": "filedragy",
+  "version": "1.0.0",
+  "description": "Zero-storage Peer-to-Peer (P2P) file transfer web app using WebRTC DataChannels and WebSocket signaling.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node tests/signaling.test.js"
+  },
+  "keywords": [
+    "webrtc",
+    "p2p",
+    "file-transfer",
+    "datachannel",
+    "zero-storage",
+    "qr-code"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode-generator": "^1.4.4",
+    "ws": "^8.18.0"
+  }
+}

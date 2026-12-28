@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e222b" />
+  <meta name="description" content="FileDragy — Zero-storage Peer-to-Peer file transfer between desktop and mobile using WebRTC DataChannels." />
+  <title>FileDragy — Zero-Storage P2P File Transfer</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2367e8f9'/%3E%3Cstop offset='55%25' stop-color='%230ea5e9'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23161c26'/%3E%3Cpath d='M32 9L52 20.5V43.5L32 55L12 43.5V20.5L32 9Z' fill='none' stroke='url(%23g)' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M22 44V26.5L34 19.5M22 33.5L34 27V44L44 38.2V26.5L34 20.8' fill='none' stroke='url(%23g)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- Cinematic Intro Splash Overlay (Reference Phone <-> Laptop Beam -> FD Logo) -->
+  <div id="introSplash" class="intro-splash" role="dialog" aria-label="FileDragy intro animation">
+    <canvas id="introCanvas" class="intro-canvas"></canvas>
+
+    <div id="introLogoLockup" class="intro-logo-lockup">
+      <div class="intro-emblem-wrap">
+        <!-- Twinkling ambient cyan sparkles (matching reference top-right & bottom-left) -->
+        <div class="logo-sparkles" aria-hidden="true">
+          <i class="ls ls-1"></i><i class="ls ls-2"></i><i class="ls ls-3"></i>
+          <i class="ls ls-4"></i><i class="ls ls-5"></i><i class="ls ls-6"></i>
+          <i class="ls ls-7"></i><i class="ls ls-8"></i><i class="ls ls-9"></i>
+          <i class="ls ls-10"></i>
+        </div>
+
+        <!-- Exact Multi-Facet 3D Folded Hexagonal FD Ribbon Logo -->
+        <svg class="intro-fd-svg" viewBox="0 0 240 240" fill="none" aria-hidden="true">
+          <defs>
+            <!-- Bright electric cyan -> sky blue ribbon face -->
+            <linearGradient id="fdRoofFace" x1="52" y1="74" x2="176" y2="34" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#8ff3ff" />
+              <stop offset="48%" stop-color="#22d3ee" />
+              <stop offset="100%" stop-color="#0ea5e9" />
+            </linearGradient>
+
+            <!-- Deep shadow inside top fold -->
+            <linearGradient id="fdFoldShadow" x1="56" y1="96" x2="148" y2="54" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#1e40af" />
+              <stop offset="50%" stop-color="#0284c7" />
+              <stop offset="100%" stop-color="#0c4a6e" />
+            </linearGradient>
+
+            <!-- Right D sweeping outer ribbon -->
+            <linearGradient id="fdRightSweep" x1="128" y1="36" x2="188" y2="168" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#5ceeff" />
+              <stop offset="42%" stop-color="#16b8f3" />
+              <stop offset="82%" stop-color="#0284c7" />
+              <stop offset="100%" stop-color="#1d4ed8" />
+            </linearGradient>
+
+            <!-- Bottom D folded return ribbon -->
+            <linearGradient id="fdBottomReturn" x1="94" y1="196" x2="186" y2="128" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#22d3ee" />
+              <stop offset="55%" stop-color="#0ea5e9" />
+              <stop offset="100%" stop-color="#1d4ed8" />
+            </linearGradient>
+
+            <!-- Left F blade face -->
+            <linearGradient id="fdLeftBlade" x1="54" y1="184" x2="124" y2="78" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#1d6fd8" />
+              <stop offset="45%" stop-color="#15b7ec" />
+              <stop offset="78%" stop-color="#53ecff" />
+              <stop offset="100%" stop-color="#a5f8ff" />
+            </linearGradient>
+
+            <!-- Center-right parallel inner blade -->
+            <linearGradient id="fdInnerBlade" x1="96" y1="176" x2="146" y2="104" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0369a1" />
+              <stop offset="50%" stop-color="#0ea5e9" />
+              <stop offset="100%" stop-color="#5ceeff" />
+            </linearGradient>
+
+            <!-- Violet-indigo 3D underside edge bevel -->
+            <linearGradient id="fdVioletRim" x1="54" y1="186" x2="186" y2="62" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#8b5cf6" />
+              <stop offset="50%" stop-color="#6366f1" />
+              <stop offset="100%" stop-color="#818cf8" />
+            </linearGradient>
+
+            <!-- Moving metallic gloss sheen -->
+            <linearGradient id="fdGlossSheen" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+              <stop offset="45%" stop-color="#ffffff" stop-opacity="0" />
+              <stop offset="50%" stop-color="#e0faff" stop-opacity="0.72" />
+              <stop offset="55%" stop-color="#ffffff" stop-opacity="0" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+            </linearGradient>
+
+            <clipPath id="fdLogoClip">
+              <path d="M54 106V78C54 67 60 57 70 51L109 27C116 23 124 23 131 27L172 52C182 58 188 69 188 80V132C188 144 182 155 171 162L131 188C124 193 115 193 108 188L96 179V132L145 100V134L120 150V168L158 144C165 139 169 131 169 122V90C169 82 165 74 158 69L122 47C117 44 111 44 106 47L78 65V86L54 106Z" />
+              <path d="M54 186V128C54 117 60 107 70 101L123 68V101L80 128C76 131 74 135 74 140V172L54 186Z" />
+            </clipPath>
+          </defs>
+
+          <!-- PIECE 1: Top-Left Roof Ribbon & Inner Fold Shadow -->
+          <g class="fd-part fd-part-1">
+            <!-- Underside fold shadow -->
+            <path d="M54 106L80 90V75L115 53C121 49 128 49 134 53L171 76L179 60L132 32C124 27 115 27 107 32L66 57C58 62 54 70 54 79V106Z" fill="url(#fdFoldShadow)" />
+            <!-- Violet 3D inner bevel under arch -->
+            <path d="M55 106L80 91V77L115 55C121 51 128 51 134 55L168 77" stroke="url(#fdVioletRim)" stroke-width="2.4" stroke-linecap="round" fill="none" />
+            <!-- Luminous top-left curved ribbon face -->
+            <path d="M54 104V79C54 67 60 57 70 51L109 27C116 23 125 23 132 27L159 44C144 37 127 40 113 49L72 75C62 82 56 92 54 104Z" fill="url(#fdRoofFace)" />
+            <!-- Crisp top specular edge -->
+            <path d="M55 98V79C55 68 61 58 71 52L109 28C116 24 124 24 131 28L152 41" stroke="rgba(224,250,255,0.68)" stroke-width="1.6" stroke-linecap="round" fill="none" />
+          </g>
+
+          <!-- PIECE 2: Right Sweeping D Loop & Folded Bottom Return -->
+          <g class="fd-part fd-part-2">
+            <!-- Outer upper-right cyan ribbon -->
+            <path d="M126 42C139 36 153 38 164 46L174 53C183 60 188 70 188 82V124C187 104 178 90 163 80L134 61C124 55 113 54 103 58L126 42Z" fill="url(#fdRightSweep)" />
+            <!-- Deep violet inner contour of D loop -->
+            <path d="M161 77C167 82 170 89 170 97V123C170 132 165 140 158 145L114 174" stroke="url(#fdVioletRim)" stroke-width="2.6" stroke-linecap="round" fill="none" />
+            <!-- Lower-right curving return ribbon to bottom apex -->
+            <path d="M164 78C179 88 188 103 188 122V131C188 143 182 155 171 162L131 188C124 193 115 193 108 188L96 179C107 177 117 172 126 166L158 145C165 140 169 132 169 123V97C169 89 167 83 164 78Z" fill="url(#fdBottomReturn)" />
+            <!-- Specular cyan highlight on bottom fold -->
+            <path d="M174 159L131 187C124 192 115 192 108 187L98 180" stroke="rgba(186,247,255,0.65)" stroke-width="1.6" stroke-linecap="round" fill="none" />
+          </g>
+
+          <!-- PIECE 3: Left Rising F Pillar & Diagonal Blade -->
+          <g class="fd-part fd-part-3">
+            <!-- 3D violet underside extrusion -->
+            <path d="M54 186L76 172V141C76 135 79 130 84 127L123 103V98L81 124C75 128 72 134 72 141V170L54 183V186Z" fill="url(#fdVioletRim)" />
+            <!-- Main F ribbon body -->
+            <path d="M54 185V129C54 117 60 107 70 100L123 68V100L81 126C76 129 73 135 73 141V171L54 185Z" fill="url(#fdLeftBlade)" />
+            <!-- Glossy diagonal split highlight across F blade -->
+            <path d="M54 134C55 120 61 108 71 101L122 69V91L70 118C61 123 56 128 54 134Z" fill="rgba(224,252,255,0.22)" />
+            <!-- Sharp top-left highlight edge -->
+            <path d="M56 127C56 117 61 108 70 102L122 70" stroke="rgba(224,252,255,0.72)" stroke-width="1.5" stroke-linecap="round" fill="none" />
+          </g>
+
+          <!-- PIECE 4: Center-Right Parallel Inner D Blade -->
+          <g class="fd-part fd-part-4">
+            <!-- Inner darker stem shadow -->
+            <path d="M96 179V132L145 100V133L118 150V170L96 179Z" fill="url(#fdInnerBlade)" />
+            <!-- Top bright bevel slice -->
+            <path d="M96 132L145 100V120L106 145C100 149 97 154 96 160V132Z" fill="rgba(186,247,255,0.24)" />
+            <path d="M97 132L144 101" stroke="rgba(224,252,255,0.72)" stroke-width="1.5" stroke-linecap="round" fill="none" />
+          </g>
+
+          <!-- Animated Diagonal Specular Gloss Sweep across entire FD emblem -->
+          <g clip-path="url(#fdLogoClip)">
+            <rect class="fd-gloss-rect" x="-140" y="-40" width="120" height="320" fill="url(#fdGlossSheen)" transform="rotate(24 120 120)" />
+          </g>
+        </svg>
+
+        <!-- Orbiting luminous cyan light streak -->
+        <svg class="intro-orbit-streak" viewBox="0 0 220 130" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="fdStreakGrad" x1="0" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#22d3ee" stop-opacity="0" />
+              <stop offset="48%" stop-color="#e0faff" stop-opacity="1" />
+              <stop offset="72%" stop-color="#38bdf8" stop-opacity="0.85" />
+              <stop offset="100%" stop-color="#818cf8" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <ellipse cx="110" cy="68" rx="96" ry="30" transform="rotate(-14 110 68)" stroke="url(#fdStreakGrad)" stroke-width="2.8" stroke-linecap="round" class="intro-streak-path" />
+        </svg>
+      </div>
+
+      <!-- Wordmark flanked by Animated Bidirectional Horizontal Stretch Speed-Lines -->
+      <div class="intro-wordmark-row">
+        <div class="stretch-lines stretch-left" aria-hidden="true">
+          <span class="sl sl-1"></span>
+          <span class="sl sl-2"></span>
+          <span class="sl sl-3"></span>
+          <span class="sl sl-4"></span>
+          <span class="sl sl-5"></span>
+        </div>
+
+        <div class="intro-wordmark">File <span>Dragy</span></div>
+
+        <div class="stretch-lines stretch-right" aria-hidden="true">
+          <span class="sl sl-1"></span>
+          <span class="sl sl-2"></span>
+          <span class="sl sl-3"></span>
+          <span class="sl sl-4"></span>
+          <span class="sl sl-5"></span>
+        </div>
+      </div>
+
+      <div class="intro-tagline">Zero-Storage WebRTC P2P Beam</div>
+    </div>
+
+    <button id="skipIntroBtn" type="button" class="intro-skip-btn">Skip →</button>
+  </div>
+
+  <!-- Glowing Neon Edge Portal Overlay (Left / Right / Top) -->
+  <div id="edgePortal" class="edge-portal" data-edge="right" data-mode="send" aria-hidden="true">
+    <div class="edge-portal-glow"></div>
+    <div class="edge-portal-core"></div>
+    <div id="edgePortalLabel" class="edge-portal-label">Slide to edge to send</div>
+  </div>
+
+  <!-- Floating Cross-Screen Incoming Edge Cards Layer -->
+  <div id="edgeIncomingLayer" class="edge-incoming-layer" aria-live="polite"></div>
+
+  <!-- Full-window Neumorphic Drag Overlay -->
+  <div id="windowDropOverlay" class="window-drop-overlay" aria-hidden="true">
+    <div class="window-drop-card">
+      <div class="portal-rings" aria-hidden="true">
+        <span class="portal-ring r1"></span>
+        <span class="portal-ring r2"></span>
+        <span class="portal-ring r3"></span>
+      </div>
+      <div class="window-drop-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+      </div>
+      <h2>Drop files to beam directly</h2>
+      <p>DTLS encrypted P2P stream · 0 KB stored on server</p>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- Top Neumorphic Header -->
+    <header class="topbar neu-card">
+      <div class="brand">
+        <button id="brandLogoBtn" type="button" class="brand-logo" title="Replay intro animation" aria-label="FileDragy logo — click to replay intro">
+          <svg class="nav-fd-svg" viewBox="0 0 240 240" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="navRoof" x1="52" y1="74" x2="176" y2="34" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#8ff3ff" />
+                <stop offset="50%" stop-color="#22d3ee" />
+                <stop offset="100%" stop-color="#0ea5e9" />
+              </linearGradient>
+              <linearGradient id="navRight" x1="128" y1="36" x2="188" y2="174" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#5ceeff" />
+                <stop offset="52%" stop-color="#0ea5e9" />
+                <stop offset="100%" stop-color="#1d4ed8" />
+              </linearGradient>
+              <linearGradient id="navBlade" x1="54" y1="184" x2="124" y2="78" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#1d6fd8" />
+                <stop offset="55%" stop-color="#22d3ee" />
+                <stop offset="100%" stop-color="#a5f8ff" />
+              </linearGradient>
+              <linearGradient id="navViolet" x1="54" y1="186" x2="186" y2="62" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#8b5cf6" />
+                <stop offset="100%" stop-color="#818cf8" />
+              </linearGradient>
+            </defs>
+            <path d="M54 106L80 90V75L115 53C121 49 128 49 134 53L171 76L179 60L132 32C124 27 115 27 107 32L66 57C58 62 54 70 54 79V106Z" fill="#0369a1" />
+            <path d="M54 104V79C54 67 60 57 70 51L109 27C116 23 125 23 132 27L159 44C144 37 127 40 113 49L72 75C62 82 56 92 54 104Z" fill="url(#navRoof)" />
+            <path d="M126 42C139 36 153 38 164 46L174 53C183 60 188 70 188 82V124C187 104 178 90 163 80L134 61C124 55 113 54 103 58L126 42Z" fill="url(#navRight)" />
+            <path d="M164 78C179 88 188 103 188 122V131C188 143 182 155 171 162L131 188C124 193 115 193 108 188L96 179C107 177 117 172 126 166L158 145C165 140 169 132 169 123V97C169 89 167 83 164 78Z" fill="url(#navRight)" />
+            <path d="M54 186L76 172V141C76 135 79 130 84 127L123 103V98L81 124C75 128 72 134 72 141V170L54 183V186Z" fill="url(#navViolet)" />
+            <path d="M54 185V129C54 117 60 107 70 100L123 68V100L81 126C76 129 73 135 73 141V171L54 185Z" fill="url(#navBlade)" />
+            <path d="M96 179V132L145 100V133L118 150V170L96 179Z" fill="url(#navBlade)" opacity="0.92" />
+          </svg>
+        </button>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <div class="brand-wordmark-wrap">
+              <span class="nav-stretch nav-stretch-l" aria-hidden="true"><i></i><i></i><i></i></span>
+              <h1>File <span>Dragy</span></h1>
+              <span class="nav-stretch nav-stretch-r" aria-hidden="true"><i></i><i></i><i></i></span>
+            </div>
+            <span class="badge-subtle">P2P · 0 KB</span>
+          </div>
+          <p class="brand-subtitle">Direct WebRTC File Transfer</p>
+        </div>
+      </div>
+
+      <div class="status-cluster">
+        <div id="peerDeviceChip" class="peer-chip hidden" title="Connected peer device">
+          <span class="link-wave" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span id="peerDeviceName">Peer</span>
+          <span class="dtls-tag">DTLS</span>
+        </div>
+        <div id="connectionBadge" class="status-pill status-waiting" role="status" aria-live="polite">
+          <span class="status-dot"></span>
+          <span id="connectionStatusText">Waiting</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Live Incoming File Prompt Banner -->
+    <section id="incomingPrompt" class="incoming-prompt neu-card hidden" aria-live="assertive">
+      <div class="incoming-prompt-inner">
+        <div class="incoming-meta">
+          <div class="incoming-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+          </div>
+          <div class="incoming-details">
+            <div class="incoming-label" id="incomingPromptLabel">Incoming File</div>
+            <div class="incoming-filename" id="incomingPromptName">file.bin</div>
+            <div class="incoming-sub" id="incomingPromptSub">0 MB · from Peer</div>
+          </div>
+        </div>
+
+        <div id="incomingDecisionActions" class="incoming-actions">
+          <button id="declineIncomingBtn" type="button" class="btn btn-danger-ghost btn-sm">Decline</button>
+          <button id="acceptIncomingBtn" type="button" class="btn btn-primary btn-sm">Accept &amp; Save</button>
+        </div>
+
+        <div id="incomingLiveProgress" class="incoming-live-progress hidden">
+          <div class="incoming-progress-stats">
+            <span id="incomingProgressPct">0%</span>
+            <span id="incomingProgressSpeed">0 MB/s</span>
+          </div>
+          <div class="progress-track">
+            <div id="incomingProgressFill" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Responsive Neumorphic Bento Workspace -->
+    <main class="workspace bento-grid">
+      <!-- Left Column: Pairing, Room Code, QR & Join -->
+      <aside class="pairing-column" id="pairingPanel">
+        <!-- Mobile Collapse Toggle Header -->
+        <div class="neu-card pairing-mobile-bar mobile-only">
+          <div class="pairing-mobile-text">
+            <h2>Pair Devices</h2>
+            <p class="panel-caption">Scan QR or enter 6-char code</p>
+          </div>
+          <button id="togglePairingBtn" type="button" class="btn-icon" aria-expanded="true" title="Toggle pairing panel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="18 15 12 9 6 15" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="pairingBody" class="pairing-body">
+          <!-- Tile 1: Sculpted Room Code -->
+          <div class="neu-card room-code-tile">
+            <div class="tile-header">
+              <span class="micro-label">ROOM CODE</span>
+              <button id="newRoomBtn" type="button" class="btn btn-neu btn-xs" title="Generate a new room code">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="23 4 23 10 17 10" />
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                </svg>
+                New
+              </button>
+            </div>
+
+            <div class="room-code-well">
+              <div id="roomCodeDisplay" class="room-code-digits" aria-label="Room code">------</div>
+            </div>
+
+            <div class="room-code-actions">
+              <button id="copyCodeBtn" type="button" class="btn btn-neu btn-sm">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                Copy Code
+              </button>
+              <button id="copyLinkBtn" type="button" class="btn btn-neu btn-sm">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                </svg>
+                Copy Link
+              </button>
+            </div>
+          </div>
+
+          <!-- Tile 2: Sculpted QR Scanner -->
+          <div class="neu-card qr-tile">
+            <div class="tile-header">
+              <span class="micro-label">SCAN TO PAIR</span>
+              <span class="qr-pill">1-Sec Connect</span>
+            </div>
+
+            <div class="qr-section">
+              <div class="qr-frame-outer">
+                <div class="qr-frame" id="qrContainer" aria-label="QR code for pairing">
+                  <div class="qr-skeleton"></div>
+                </div>
+                <div class="qr-scan-beam" aria-hidden="true"></div>
+              </div>
+              <p class="qr-hint">Point your phone camera at this QR code to pair instantly</p>
+
+              <!-- LAN IP selector when accessed on localhost -->
+              <div id="lanSelectorWrap" class="lan-selector hidden">
+                <label for="lanAddressSelect" class="micro-label">WI-FI NETWORK</label>
+                <select id="lanAddressSelect" class="select-input"></select>
+              </div>
+              <div id="shareUrlPreview" class="share-url-preview" title="Pairing URL"></div>
+            </div>
+          </div>
+
+          <!-- Tile 3: Manual Join & Trust Chips -->
+          <div class="neu-card join-tile">
+            <span class="micro-label">JOIN EXISTING ROOM</span>
+            <form id="joinRoomForm" class="join-form" autocomplete="off">
+              <input
+                id="joinRoomInput"
+                type="text"
+                class="code-input"
+                maxlength="6"
+                placeholder="6-char code"
+                aria-label="Enter 6-character room code"
+                spellcheck="false"
+                autocapitalize="characters"
+                enterkeyhint="go"
+              />
+              <button id="joinRoomBtn" type="submit" class="btn btn-primary">Pair</button>
+            </form>
+
+            <button id="disconnectPeerBtn" type="button" class="btn btn-danger-ghost btn-full hidden">
+              Leave Room &amp; Disconnect
+            </button>
+
+            <div class="trust-pills">
+              <span class="trust-chip"><i class="trust-dot"></i>DTLS</span>
+              <span class="trust-chip"><i class="trust-dot"></i>0 KB Cloud</span>
+              <span class="trust-chip"><i class="trust-dot"></i>16 KB Stream</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Column: Neumorphic Drop Basin + Telemetry + Transfers -->
+      <section class="transfer-panel">
+        <!-- Hero Sculpted Drop Basin -->
+        <div
+          id="dropZone"
+          class="neu-card drop-zone is-locked"
+          role="button"
+          tabindex="0"
+          aria-label="Drop files here or click to browse"
+        >
+          <input id="fileInput" type="file" multiple class="sr-only" />
+
+          <div class="drop-basin">
+            <!-- Animated FX Layer -->
+            <div class="drop-fx-layer" aria-hidden="true">
+              <div class="drop-burst-ring"></div>
+              <div class="drop-stream-sweep"></div>
+              <span class="sparkle sp-1"></span>
+              <span class="sparkle sp-2"></span>
+              <span class="sparkle sp-3"></span>
+              <span class="sparkle sp-4"></span>
+              <span class="sparkle sp-5"></span>
+              <span class="sparkle sp-6"></span>
+            </div>
+
+            <div class="drop-zone-content">
+              <div class="drop-orbital">
+                <span class="orbit-ring orbit-outer" aria-hidden="true"></span>
+                <span class="orbit-ring orbit-inner" aria-hidden="true"></span>
+                <div class="drop-icon-ring">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
+                </div>
+              </div>
+
+              <h2 id="dropZoneTitle">Waiting for peer device…</h2>
+              <p id="dropZoneSubtitle" class="drop-subtitle">
+                Scan the QR code on your phone or enter the 6-character code to unlock direct transfers.
+              </p>
+
+              <div class="drop-actions">
+                <button id="browseFilesBtn" type="button" class="btn btn-primary btn-lg" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="12" y1="18" x2="12" y2="12" />
+                    <line x1="9" y1="15" x2="15" y2="15" />
+                  </svg>
+                  <span class="desktop-label">Select Files to Send</span>
+                  <span class="mobile-label">Tap to Select Files</span>
+                </button>
+                <button id="retryPairBtn" type="button" class="btn btn-neu btn-lg hidden">
+                  Retry Pairing
+                </button>
+              </div>
+
+              <div class="drop-footnote">
+                Any file type &amp; large videos/ZIPs · Memory auto-cleared after download
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hold & Drag-to-Edge Cross-Screen Studio Card -->
+        <div id="edgeTransferCard" class="neu-card edge-studio-tile is-offline">
+          <div class="edge-align-bar">
+            <div class="edge-align-info">
+              <span class="micro-label">CROSS-SCREEN EDGE ALIGNMENT</span>
+              <span id="edgeAlignLabel" class="edge-align-label">Laptop is on my:</span>
+            </div>
+            <div class="edge-segmented" role="group" aria-label="Other device position">
+              <button type="button" class="edge-seg-btn" data-edge="left" aria-pressed="false">
+                <span aria-hidden="true">←</span> Left
+              </button>
+              <button type="button" class="edge-seg-btn" data-edge="top" aria-pressed="false">
+                <span aria-hidden="true">↑</span> Top
+              </button>
+              <button type="button" class="edge-seg-btn is-active" data-edge="right" aria-pressed="true">
+                Right <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="gallery-header">
+            <div class="gallery-title-group">
+              <h3>Edge Gallery</h3>
+              <span id="galleryCountBadge" class="count-pill">0</span>
+            </div>
+            <div class="gallery-actions">
+              <input id="galleryInput" type="file" multiple class="sr-only" />
+              <button id="addGalleryBtn" type="button" class="btn btn-neu btn-xs">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                Add Photos / Files
+              </button>
+              <button id="clearGalleryBtn" type="button" class="text-btn hidden">Clear</button>
+            </div>
+          </div>
+
+          <p id="edgeHintText" class="edge-hint-text">Hold any item 0.2s &amp; slide to the Right edge →</p>
+
+          <div id="galleryGrid" class="gallery-grid" role="list">
+            <div id="galleryEmpty" class="gallery-empty">
+              <span>Stage photos, videos, or files here (100% local preview), then <strong>hold 0.2s &amp; drag to the edge</strong> to beam them across screens.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Telemetry Bento Row -->
+        <div class="metrics-bento">
+          <div class="neu-card metric-tile">
+            <span class="micro-label">LIVE SPEED</span>
+            <div id="liveSpeedMetric" class="metric-value">0.0 MB/s</div>
+          </div>
+          <div class="neu-card metric-tile">
+            <span class="micro-label">STREAMED</span>
+            <div id="sessionBytesMetric" class="metric-value">0 B</div>
+          </div>
+          <div class="neu-card metric-tile">
+            <span class="micro-label">SERVER DATA</span>
+            <div class="metric-value metric-accent">0 KB</div>
+          </div>
+        </div>
+
+        <!-- Transfers Feed Card -->
+        <div class="neu-card transfers-tile">
+          <div class="transfers-header">
+            <div class="transfers-title-group">
+              <h3>Transfers</h3>
+              <span id="transferCountBadge" class="count-pill">0</span>
+            </div>
+
+            <div class="transfers-controls">
+              <label class="toggle-switch" title="Automatically accept and download incoming files">
+                <input id="autoAcceptToggle" type="checkbox" checked />
+                <span class="toggle-slider"></span>
+                <span class="toggle-label">Auto-accept</span>
+              </label>
+              <button id="clearCompletedBtn" type="button" class="text-btn hidden">Clear</button>
+            </div>
+          </div>
+
+          <div id="transferList" class="transfer-list">
+            <div id="emptyTransfers" class="empty-transfers">
+              <div class="empty-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7 16V4m0 0L3 8m4-4l4 4" />
+                  <path d="M17 8v12m0 0l4-4m-4 4l-4-4" />
+                </svg>
+              </div>
+              <p>Ready for direct transfers</p>
+              <span>Drop files above or select on mobile — streams directly between browsers.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>FileDragy · Pure WebRTC DataChannels · Zero bytes ever touch cloud or server storage.</span>
+    </footer>
+  </div>
+
+  <!-- Local lightweight QR code generator (works offline on local Wi-Fi) -->
+  <script src="/vendor/qrcode.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

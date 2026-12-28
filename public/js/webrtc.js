@@ -1,0 +1,805 @@
+import { createTransferId } from './utils.js';
+
+export const CHUNK_SIZE = 16 * 1024; // 16 KB binary chunks
+const HIGH_WATER_MARK = 512 * 1024;  // Pause reading when send buffer >= 512 KB
+const LOW_WATER_MARK = 128 * 1024;   // Resume when send buffer drains <= 128 KB
+const PROGRESS_EMIT_INTERVAL_MS = 80;
+
+const DEFAULT_ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+];
+
+/**
+ * Peer-to-Peer WebRTC DataChannel file transfer engine.
+ * - Direct DTLS-encrypted streaming with zero server storage
+ * - 16 KB ArrayBuffer chunking + bufferedAmount backpressure
+ * - JSON metadata header first, followed by binary chunks
+ * - Automatic browser download and immediate memory buffer cleanup
+ */
+export class P2PFileTransfer {
+  constructor({
+    signaling,
+    getAutoAccept,
+    onStateChange,
+    onTransferUpdate,
+    onIncomingOffer,
+    onEdgeEvent,
+    onReceivePreview,
+    onError,
+  }) {
+    this.signaling = signaling;
+    this.getAutoAccept = getAutoAccept;
+    this.onStateChange = onStateChange;
+    this.onTransferUpdate = onTransferUpdate;
+    this.onIncomingOffer = onIncomingOffer;
+    this.onEdgeEvent = onEdgeEvent;
+    this.onReceivePreview = onReceivePreview;
+    this.onError = onError;
+
+    this.pc = null;
+    this.dc = null;
+    this.role = null;
+    this.pendingIceCandidates = [];
+    this.remoteDescriptionSet = false;
+    this.retryCount = 0;
+    this.iceServers = DEFAULT_ICE_SERVERS;
+    this.iceConfigPromise = null;
+
+    // Outgoing queue (sequential streaming so binary chunks never interleave)
+    this.sendQueue = [];
+    this.activeSend = null;
+    this.pendingAckResolvers = new Map();
+
+    // Active incoming transfer state
+    this.activeReceive = null;
+    this.pendingIncomingOffers = new Map();
+  }
+
+  isConnected() {
+    return Boolean(this.dc && this.dc.readyState === 'open');
+  }
+
+  setIceServers(servers) {
+    if (Array.isArray(servers) && servers.length > 0) {
+      this.iceServers = servers;
+      this.iceConfigPromise = Promise.resolve();
+    }
+  }
+
+  ensureIceConfig(apiBaseUrl = '') {
+    if (!this.iceConfigPromise) {
+      const normalizedBase = typeof apiBaseUrl === 'string' ? apiBaseUrl.trim().replace(/\/+$/, '') : '';
+      const endpoint = normalizedBase ? `${normalizedBase}/api/ice-config` : '/api/ice-config';
+      this.iceConfigPromise = fetch(endpoint, { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && Array.isArray(data.iceServers) && data.iceServers.length > 0) {
+            this.iceServers = data.iceServers;
+          }
+        })
+        .catch(() => {
+          // Keep default Google STUN servers
+        });
+    }
+    return this.iceConfigPromise;
+  }
+
+  /**
+   * Starts a fresh RTCPeerConnection for the current room pair.
+   */
+  async startConnection(role) {
+    this.resetPeerConnection();
+    this.role = role;
+    this.onStateChange?.('pairing');
+
+    await this.ensureIceConfig();
+
+    const pc = new RTCPeerConnection({
+      iceCandidatePoolSize: 4,
+      iceServers: this.iceServers,
+    });
+    this.pc = pc;
+
+    pc.onicecandidate = (event) => {
+      if (event.candidate && event.candidate.candidate) {
+        const c = event.candidate;
+        this.signaling.send({
+          type: 'ice-candidate',
+          candidate: {
+            candidate: c.candidate,
+            sdpMid: c.sdpMid,
+            sdpMLineIndex: c.sdpMLineIndex,
+          },
+        });
+      }
+    };
+
+    pc.onconnectionstatechange = () => {
+      const state = pc.connectionState;
+      if (state === 'connected') {
+        if (this.dc && this.dc.readyState === 'open') {
+          this.retryCount = 0;
+          this.onStateChange?.('connected');
+        }
+      } else if (state === 'connecting') {
+        if (!this.isConnected()) {
+          this.onStateChange?.('pairing');
+        }
+      } else if (state === 'failed' || state === 'closed') {
+        this.abortAllTransfers('Connection lost');
+        this.onStateChange?.('disconnected');
+      }
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      const iceState = pc.iceConnectionState;
+      if (iceState === 'connected' || iceState === 'completed') {
+        if (this.dc && this.dc.readyState === 'open') {
+          this.retryCount = 0;
+          this.onStateChange?.('connected');
+        }
+      } else if (iceState === 'failed') {
+        if (this.role === 'initiator' && this.retryCount < 1) {
+          this.retryCount += 1;
+          setTimeout(() => {
+            if (!this.isConnected() && this.role === 'initiator') {
+              this.startConnection('initiator').catch(() => {});
+            }
+          }, 1200);
+        } else {
+          this.onError?.('WebRTC ICE connection failed. Ensure both devices are on the same Wi-Fi and Windows Firewall allows browser UDP.');
+        }
+      }
+    };
+
+    if (role === 'initiator') {
+      const dc = pc.createDataChannel('filedragy', { ordered: true });
+      this.setupDataChannel(dc);
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      this.signaling.send({
+        type: 'offer',
+        sdp: {
+          type: pc.localDescription.type,
+          sdp: pc.localDescription.sdp,
+        },
+      });
+    } else {
+      pc.ondatachannel = (event) => {
+        this.setupDataChannel(event.channel);
+      };
+    }
+  }
+
+  async handleOffer(sdp) {
+    if (!this.pc || this.pc.signalingState !== 'stable') {
+      await this.startConnection('responder');
+    }
+    await this.pc.setRemoteDescription(new RTCSessionDescription(sdp));
+    this.remoteDescriptionSet = true;
+    await this.flushPendingIce();
+
+    const answer = await this.pc.createAnswer();
+    await this.pc.setLocalDescription(answer);
+    this.signaling.send({
+      type: 'answer',
+      sdp: {
+        type: this.pc.localDescription.type,
+        sdp: this.pc.localDescription.sdp,
+      },
+    });
+  }
+
+  async handleAnswer(sdp) {
+    if (!this.pc) return;
+    await this.pc.setRemoteDescription(new RTCSessionDescription(sdp));
+    this.remoteDescriptionSet = true;
+    await this.flushPendingIce();
+  }
+
+  async handleIceCandidate(candidate) {
+    if (!candidate) return;
+    if (!this.pc || !this.remoteDescriptionSet) {
+      this.pendingIceCandidates.push(candidate);
+      return;
+    }
+    try {
+      await this.pc.addIceCandidate(new RTCIceCandidate(candidate));
+    } catch {
+      // Ignore stale ICE candidates from renegotiation
+    }
+  }
+
+  async flushPendingIce() {
+    while (this.pendingIceCandidates.length > 0 && this.pc) {
+      const cand = this.pendingIceCandidates.shift();
+      try {
+        await this.pc.addIceCandidate(new RTCIceCandidate(cand));
+      } catch {
+        // Ignore stale candidates
+      }
+    }
+  }
+
+  setupDataChannel(dc) {
+    this.dc = dc;
+    dc.binaryType = 'arraybuffer';
+    dc.bufferedAmountLowThreshold = LOW_WATER_MARK;
+
+    dc.onopen = () => {
+      this.onStateChange?.('connected');
+    };
+
+    dc.onclose = () => {
+      this.abortAllTransfers('Peer disconnected');
+      if (this.pc && this.pc.connectionState !== 'closed') {
+        this.onStateChange?.('waiting');
+      }
+    };
+
+    dc.onerror = () => {
+      this.abortAllTransfers('DataChannel error');
+    };
+
+    dc.onmessage = (event) => {
+      if (typeof event.data === 'string') {
+        this.handleControlMessage(event.data);
+      } else if (event.data instanceof ArrayBuffer) {
+        this.handleBinaryChunk(event.data);
+      } else if (event.data instanceof Blob) {
+        // Fallback if a browser delivers Blob instead of ArrayBuffer
+        event.data.arrayBuffer().then((buf) => this.handleBinaryChunk(buf));
+      }
+    };
+  }
+
+  /**
+   * Sends a lightweight JSON UI sync event (edge-align, edge-hover, edge-release, transfer-start)
+   * directly over the WebRTC DataChannel with zero server involvement.
+   */
+  sendEdgeEvent(payload) {
+    if (!this.isConnected() || !payload || typeof payload.type !== 'string') return false;
+    this.sendControl(payload);
+    return true;
+  }
+
+  /**
+   * Queues one or more File objects for P2P streaming.
+   * Returns the list of transfer IDs created.
+   */
+  enqueueFiles(fileList, options = {}) {
+    if (!this.isConnected()) {
+      this.onError?.('Connect to a peer device before sending files.');
+      return [];
+    }
+
+    const files = Array.from(fileList || []);
+    const customIds = Array.isArray(options.transferIds) ? options.transferIds : [];
+    const createdIds = [];
+
+    files.forEach((file, index) => {
+      const id = customIds[index] || createTransferId();
+      createdIds.push(id);
+      const item = {
+        id,
+        file,
+        direction: 'send',
+        fileName: file.name,
+        fileSize: file.size,
+        mimeType: file.type || 'application/octet-stream',
+        transferred: 0,
+        progress: 0,
+        speed: 0,
+        status: 'queued',
+        cancelled: false,
+      };
+      this.sendQueue.push(item);
+      this.emitTransfer(item);
+    });
+
+    if (!this.activeSend) {
+      this.processSendQueue();
+    }
+    return createdIds;
+  }
+
+  async processSendQueue() {
+    if (this.activeSend || this.sendQueue.length === 0) return;
+
+    const item = this.sendQueue.shift();
+    if (item.cancelled || !this.isConnected()) {
+      this.processSendQueue();
+      return;
+    }
+
+    this.activeSend = item;
+    item.status = 'pending';
+    this.emitTransfer(item);
+
+    try {
+      // 1. Send JSON metadata header first
+      this.sendControl({
+        type: 'file-meta',
+        id: item.id,
+        fileName: item.fileName,
+        fileSize: item.fileSize,
+        mimeType: item.mimeType,
+        chunkSize: CHUNK_SIZE,
+      });
+
+      // 2. Wait for peer acknowledgment (instant if Auto-accept is ON, or after user taps Accept)
+      const accepted = await this.waitForAck(item.id);
+      if (!accepted || item.cancelled || !this.isConnected()) {
+        item.status = 'cancelled';
+        item.statusReason = item.cancelled ? 'Cancelled' : 'Declined by peer';
+        this.emitTransfer(item);
+        this.activeSend = null;
+        this.processSendQueue();
+        return;
+      }
+
+      // 3. Stream file in 16 KB ArrayBuffer chunks with bufferedAmount backpressure
+      item.status = 'active';
+      this.emitTransfer(item);
+      this.sendControl({
+        type: 'transfer-start',
+        id: item.id,
+        fileName: item.fileName,
+        fileSize: item.fileSize,
+        mimeType: item.mimeType,
+      });
+
+      const file = item.file;
+      let offset = 0;
+      let lastEmitTime = performance.now();
+      let lastEmitBytes = 0;
+      let smoothedSpeed = 0;
+
+      while (offset < file.size) {
+        if (item.cancelled || !this.isConnected()) {
+          break;
+        }
+
+        // Backpressure control: wait until SCTP send buffer drains below threshold
+        if (this.dc.bufferedAmount >= HIGH_WATER_MARK) {
+          await this.waitForBufferDrain(item);
+          if (item.cancelled || !this.isConnected()) {
+            break;
+          }
+        }
+
+        const slice = file.slice(offset, offset + CHUNK_SIZE);
+        const chunkBuffer = await slice.arrayBuffer();
+
+        if (item.cancelled || !this.isConnected()) {
+          break;
+        }
+
+        this.dc.send(chunkBuffer);
+        offset += chunkBuffer.byteLength;
+        item.transferred = offset;
+        item.progress = file.size > 0 ? Math.min(100, (offset / file.size) * 100) : 100;
+
+        const now = performance.now();
+        const elapsed = (now - lastEmitTime) / 1000;
+        if (elapsed >= PROGRESS_EMIT_INTERVAL_MS / 1000 || offset >= file.size) {
+          const instantSpeed = elapsed > 0 ? (offset - lastEmitBytes) / elapsed : 0;
+          smoothedSpeed = smoothedSpeed === 0 ? instantSpeed : smoothedSpeed * 0.7 + instantSpeed * 0.3;
+          item.speed = smoothedSpeed;
+          lastEmitTime = now;
+          lastEmitBytes = offset;
+          this.emitTransfer(item);
+        }
+      }
+
+      if (item.cancelled) {
+        this.sendControl({ type: 'file-cancel', id: item.id });
+        item.status = 'cancelled';
+        item.statusReason = 'Cancelled';
+        this.emitTransfer(item);
+      } else if (this.isConnected()) {
+        // 4. Send explicit EOF marker so 0-byte and exact-chunk-size files finalize cleanly
+        this.sendControl({ type: 'file-eof', id: item.id });
+        item.progress = 100;
+        item.transferred = item.fileSize;
+        item.status = 'completed';
+        item.statusReason = 'Sent directly';
+        this.emitTransfer(item);
+      }
+    } catch (err) {
+      if (!item.cancelled) {
+        item.status = 'error';
+        item.statusReason = err?.message || 'Transfer interrupted';
+        this.emitTransfer(item);
+      }
+    } finally {
+      // Release File reference promptly
+      item.file = null;
+      this.activeSend = null;
+      this.processSendQueue();
+    }
+  }
+
+  waitForAck(transferId) {
+    return new Promise((resolve) => {
+      this.pendingAckResolvers.set(transferId, resolve);
+    });
+  }
+
+  waitForBufferDrain(item) {
+    return new Promise((resolve) => {
+      const dc = this.dc;
+      if (!dc || dc.readyState !== 'open' || dc.bufferedAmount <= LOW_WATER_MARK || item.cancelled) {
+        resolve();
+        return;
+      }
+
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        dc.removeEventListener('bufferedamountlow', onLow);
+        dc.removeEventListener('close', done);
+        clearInterval(guardInterval);
+        resolve();
+      };
+
+      const onLow = () => {
+        if (dc.bufferedAmount <= LOW_WATER_MARK || item.cancelled) {
+          done();
+        }
+      };
+
+      dc.addEventListener('bufferedamountlow', onLow);
+      dc.addEventListener('close', done);
+
+      // Safety guard in case bufferedamountlow is missed or transfer is cancelled
+      const guardInterval = setInterval(() => {
+        if (item.cancelled || !dc || dc.readyState !== 'open' || dc.bufferedAmount <= LOW_WATER_MARK) {
+          done();
+        }
+      }, 40);
+    });
+  }
+
+  handleControlMessage(raw) {
+    let msg;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg.type !== 'string') return;
+
+    switch (msg.type) {
+      case 'file-meta': {
+        const incoming = {
+          id: msg.id,
+          direction: 'receive',
+          fileName: msg.fileName || 'download.bin',
+          fileSize: Number(msg.fileSize) || 0,
+          mimeType: msg.mimeType || 'application/octet-stream',
+          transferred: 0,
+          progress: 0,
+          speed: 0,
+          status: 'pending',
+          chunks: [],
+          lastEmitTime: performance.now(),
+          lastEmitBytes: 0,
+          smoothedSpeed: 0,
+        };
+
+        this.pendingIncomingOffers.set(incoming.id, incoming);
+        this.emitTransfer(incoming);
+
+        if (this.getAutoAccept?.()) {
+          this.respondToIncoming(incoming.id, true);
+        } else {
+          this.onIncomingOffer?.({
+            id: incoming.id,
+            fileName: incoming.fileName,
+            fileSize: incoming.fileSize,
+            mimeType: incoming.mimeType,
+          });
+        }
+        break;
+      }
+
+      case 'file-ack': {
+        const resolver = this.pendingAckResolvers.get(msg.id);
+        if (resolver) {
+          this.pendingAckResolvers.delete(msg.id);
+          resolver(Boolean(msg.accepted));
+        }
+        break;
+      }
+
+      case 'file-eof': {
+        if (this.activeReceive && this.activeReceive.id === msg.id) {
+          this.finalizeReceive(this.activeReceive);
+        }
+        break;
+      }
+
+      case 'edge-align':
+      case 'edge-hover':
+      case 'edge-release':
+      case 'transfer-start': {
+        this.onEdgeEvent?.(msg);
+        break;
+      }
+
+      case 'file-cancel': {
+        // Check if peer cancelled our outgoing transfer
+        if (this.activeSend && this.activeSend.id === msg.id) {
+          this.activeSend.cancelled = true;
+          const resolver = this.pendingAckResolvers.get(msg.id);
+          if (resolver) {
+            this.pendingAckResolvers.delete(msg.id);
+            resolver(false);
+          }
+        }
+        // Check if peer cancelled an incoming transfer
+        if (this.activeReceive && this.activeReceive.id === msg.id) {
+          this.cleanupReceiveBuffers(this.activeReceive);
+          this.activeReceive.status = 'cancelled';
+          this.activeReceive.statusReason = 'Cancelled by sender';
+          this.emitTransfer(this.activeReceive);
+          this.activeReceive = null;
+        }
+        const pending = this.pendingIncomingOffers.get(msg.id);
+        if (pending) {
+          this.pendingIncomingOffers.delete(msg.id);
+          this.cleanupReceiveBuffers(pending);
+          pending.status = 'cancelled';
+          pending.statusReason = 'Cancelled by sender';
+          this.emitTransfer(pending);
+        }
+        break;
+      }
+    }
+  }
+
+  /**
+   * Accepts or declines a pending incoming file offer.
+   */
+  respondToIncoming(transferId, accepted) {
+    const incoming = this.pendingIncomingOffers.get(transferId);
+    if (!incoming) return;
+    this.pendingIncomingOffers.delete(transferId);
+
+    if (!accepted) {
+      this.cleanupReceiveBuffers(incoming);
+      incoming.status = 'cancelled';
+      incoming.statusReason = 'Declined';
+      this.emitTransfer(incoming);
+      this.sendControl({ type: 'file-ack', id: transferId, accepted: false });
+      return;
+    }
+
+    this.activeReceive = incoming;
+    incoming.status = 'active';
+    incoming.lastEmitTime = performance.now();
+    incoming.lastEmitBytes = 0;
+    this.emitTransfer(incoming);
+    this.sendControl({ type: 'file-ack', id: transferId, accepted: true });
+  }
+
+  handleBinaryChunk(arrayBuffer) {
+    const rx = this.activeReceive;
+    if (!rx || rx.status !== 'active') return;
+
+    rx.chunks.push(arrayBuffer);
+    rx.transferred += arrayBuffer.byteLength;
+    rx.progress = rx.fileSize > 0 ? Math.min(100, (rx.transferred / rx.fileSize) * 100) : 100;
+
+    const now = performance.now();
+    const elapsed = (now - rx.lastEmitTime) / 1000;
+    if (elapsed >= PROGRESS_EMIT_INTERVAL_MS / 1000 || rx.transferred >= rx.fileSize) {
+      const instantSpeed = elapsed > 0 ? (rx.transferred - rx.lastEmitBytes) / elapsed : 0;
+      rx.smoothedSpeed = rx.smoothedSpeed === 0 ? instantSpeed : rx.smoothedSpeed * 0.7 + instantSpeed * 0.3;
+      rx.speed = rx.smoothedSpeed;
+      rx.lastEmitTime = now;
+      rx.lastEmitBytes = rx.transferred;
+      this.emitTransfer(rx);
+    }
+
+    // Finalize immediately once all expected bytes have arrived (for non-zero files)
+    if (rx.fileSize > 0 && rx.transferred >= rx.fileSize) {
+      this.finalizeReceive(rx);
+    }
+  }
+
+  /**
+   * Triggers automatic download on the receiving device and
+   * immediately frees all file chunk buffers from browser memory.
+   */
+  finalizeReceive(rx) {
+    if (!rx || rx.status === 'completed') return;
+    this.activeReceive = null;
+
+    const blob = new Blob(rx.chunks, { type: rx.mimeType || 'application/octet-stream' });
+
+    // Immediately drop all raw chunk ArrayBuffers from memory
+    this.cleanupReceiveBuffers(rx);
+
+    // Optional short-lived preview URL for floating edge-receive image reveal
+    if (this.onReceivePreview && typeof rx.mimeType === 'string' && rx.mimeType.startsWith('image/')) {
+      const previewUrl = URL.createObjectURL(blob);
+      this.onReceivePreview({
+        id: rx.id,
+        fileName: rx.fileName,
+        fileSize: rx.fileSize,
+        mimeType: rx.mimeType,
+        previewUrl,
+      });
+    }
+
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = rx.fileName;
+    link.rel = 'noopener';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    // Revoke ObjectURL promptly once the browser initiates disk save
+    setTimeout(() => {
+      URL.revokeObjectURL(objectUrl);
+    }, 1500);
+
+    rx.progress = 100;
+    rx.transferred = rx.fileSize;
+    rx.status = 'completed';
+    rx.statusReason = 'Downloaded · Memory cleared';
+    this.emitTransfer(rx);
+  }
+
+  cleanupReceiveBuffers(rx) {
+    if (!rx) return;
+    if (Array.isArray(rx.chunks)) {
+      rx.chunks.length = 0;
+    }
+    rx.chunks = null;
+  }
+
+  cancelTransfer(transferId) {
+    // Queued outgoing
+    const qIdx = this.sendQueue.findIndex((t) => t.id === transferId);
+    if (qIdx !== -1) {
+      const [removed] = this.sendQueue.splice(qIdx, 1);
+      removed.cancelled = true;
+      removed.file = null;
+      removed.status = 'cancelled';
+      removed.statusReason = 'Cancelled';
+      this.emitTransfer(removed);
+      return;
+    }
+
+    // Active outgoing
+    if (this.activeSend && this.activeSend.id === transferId) {
+      this.activeSend.cancelled = true;
+      const resolver = this.pendingAckResolvers.get(transferId);
+      if (resolver) {
+        this.pendingAckResolvers.delete(transferId);
+        resolver(false);
+      }
+      this.sendControl({ type: 'file-cancel', id: transferId });
+      return;
+    }
+
+    // Pending incoming offer
+    if (this.pendingIncomingOffers.has(transferId)) {
+      this.respondToIncoming(transferId, false);
+      return;
+    }
+
+    // Active incoming
+    if (this.activeReceive && this.activeReceive.id === transferId) {
+      this.sendControl({ type: 'file-cancel', id: transferId });
+      this.cleanupReceiveBuffers(this.activeReceive);
+      this.activeReceive.status = 'cancelled';
+      this.activeReceive.statusReason = 'Cancelled';
+      this.emitTransfer(this.activeReceive);
+      this.activeReceive = null;
+    }
+  }
+
+  abortAllTransfers(reason = 'Disconnected') {
+    for (const [, resolve] of this.pendingAckResolvers) {
+      resolve(false);
+    }
+    this.pendingAckResolvers.clear();
+
+    if (this.activeSend) {
+      this.activeSend.cancelled = true;
+      this.activeSend.file = null;
+      this.activeSend.status = 'cancelled';
+      this.activeSend.statusReason = reason;
+      this.emitTransfer(this.activeSend);
+      this.activeSend = null;
+    }
+
+    while (this.sendQueue.length > 0) {
+      const item = this.sendQueue.shift();
+      item.cancelled = true;
+      item.file = null;
+      item.status = 'cancelled';
+      item.statusReason = reason;
+      this.emitTransfer(item);
+    }
+
+    if (this.activeReceive) {
+      this.cleanupReceiveBuffers(this.activeReceive);
+      this.activeReceive.status = 'cancelled';
+      this.activeReceive.statusReason = reason;
+      this.emitTransfer(this.activeReceive);
+      this.activeReceive = null;
+    }
+
+    for (const [, pending] of this.pendingIncomingOffers) {
+      this.cleanupReceiveBuffers(pending);
+      pending.status = 'cancelled';
+      pending.statusReason = reason;
+      this.emitTransfer(pending);
+    }
+    this.pendingIncomingOffers.clear();
+  }
+
+  sendControl(payload) {
+    if (this.dc && this.dc.readyState === 'open') {
+      this.dc.send(JSON.stringify(payload));
+    }
+  }
+
+  emitTransfer(item) {
+    this.onTransferUpdate?.({
+      id: item.id,
+      direction: item.direction,
+      fileName: item.fileName,
+      fileSize: item.fileSize,
+      mimeType: item.mimeType,
+      transferred: item.transferred,
+      progress: item.progress,
+      speed: item.speed,
+      status: item.status,
+      statusReason: item.statusReason || '',
+    });
+  }
+
+  resetPeerConnection() {
+    this.abortAllTransfers('Session reset');
+    this.pendingIceCandidates = [];
+    this.remoteDescriptionSet = false;
+
+    if (this.dc) {
+      this.dc.onopen = null;
+      this.dc.onclose = null;
+      this.dc.onerror = null;
+      this.dc.onmessage = null;
+      try {
+        this.dc.close();
+      } catch {
+        // Ignore close errors
+      }
+      this.dc = null;
+    }
+
+    if (this.pc) {
+      this.pc.onicecandidate = null;
+      this.pc.onconnectionstatechange = null;
+      this.pc.oniceconnectionstatechange = null;
+      this.pc.ondatachannel = null;
+      try {
+        this.pc.close();
+      } catch {
+        // Ignore close errors
+      }
+      this.pc = null;
+    }
+  }
+}
