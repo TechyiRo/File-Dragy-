@@ -230,6 +230,13 @@ function createAppServer({ quiet = false, turnServer = null } = {}) {
     res.sendFile(path.join(__dirname, 'node_modules', 'qrcode-generator', 'qrcode.js'));
   });
 
+  // Serve Android APK with proper MIME type & attachment header
+  app.get('/downloads/FileDragy.apk', (req, res) => {
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', 'attachment; filename="FileDragy.apk"');
+    res.sendFile(path.join(publicDir, 'downloads', 'FileDragy.apk'));
+  });
+
   // In-memory room registry: Map<roomCode, Set<WebSocket>>
   const rooms = new Map();
 

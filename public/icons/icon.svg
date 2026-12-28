@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="240" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#232935" />
+      <stop offset="100%" stop-color="#141821" />
+    </linearGradient>
+    <linearGradient id="roof" x1="52" y1="74" x2="176" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8ff3ff" />
+      <stop offset="50%" stop-color="#22d3ee" />
+      <stop offset="100%" stop-color="#0ea5e9" />
+    </linearGradient>
+    <linearGradient id="right" x1="128" y1="36" x2="188" y2="174" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5ceeff" />
+      <stop offset="52%" stop-color="#0ea5e9" />
+      <stop offset="100%" stop-color="#1d4ed8" />
+    </linearGradient>
+    <linearGradient id="blade" x1="54" y1="184" x2="124" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1d6fd8" />
+      <stop offset="55%" stop-color="#22d3ee" />
+      <stop offset="100%" stop-color="#a5f8ff" />
+    </linearGradient>
+    <linearGradient id="violet" x1="54" y1="186" x2="186" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8b5cf6" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" rx="52" fill="url(#bg)" />
+  <path d="M54 106L80 90V75L115 53C121 49 128 49 134 53L171 76L179 60L132 32C124 27 115 27 107 32L66 57C58 62 54 70 54 79V106Z" fill="#0369a1" />
+  <path d="M54 104V79C54 67 60 57 70 51L109 27C116 23 125 23 132 27L159 44C144 37 127 40 113 49L72 75C62 82 56 92 54 104Z" fill="url(#roof)" />
+  <path d="M126 42C139 36 153 38 164 46L174 53C183 60 188 70 188 82V124C187 104 178 90 163 80L134 61C124 55 113 54 103 58L126 42Z" fill="url(#right)" />
+  <path d="M164 78C179 88 188 103 188 122V131C188 143 182 155 171 162L131 188C124 193 115 193 108 188L96 179C107 177 117 172 126 166L158 145C165 140 169 132 169 123V97C169 89 167 83 164 78Z" fill="url(#right)" />
+  <path d="M54 186L76 172V141C76 135 79 130 84 127L123 103V98L81 124C75 128 72 134 72 141V170L54 183V186Z" fill="url(#violet)" />
+  <path d="M54 185V129C54 117 60 107 70 100L123 68V100L81 126C76 129 73 135 73 141V171L54 185Z" fill="url(#blade)" />
+  <path d="M96 179V132L145 100V133L118 150V170L96 179Z" fill="url(#blade)" opacity="0.92" />
+</svg>

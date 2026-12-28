@@ -5,6 +5,24 @@ const HIGH_WATER_MARK = 512 * 1024;  // Pause reading when send buffer >= 512 KB
 const LOW_WATER_MARK = 128 * 1024;   // Resume when send buffer drains <= 128 KB
 const PROGRESS_EMIT_INTERVAL_MS = 80;
 
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
+
+function hasAndroidNativeSaver() {
+  return Boolean(
+    typeof window !== 'undefined' &&
+    window.AndroidFileDragy &&
+    typeof window.AndroidFileDragy.startSave === 'function'
+  );
+}
+
 const DEFAULT_ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
@@ -583,6 +601,19 @@ export class P2PFileTransfer {
     incoming.status = 'active';
     incoming.lastEmitTime = performance.now();
     incoming.lastEmitBytes = 0;
+    incoming.useNativeAndroid = false;
+
+    if (hasAndroidNativeSaver()) {
+      try {
+        const started = window.AndroidFileDragy.startSave(incoming.id, incoming.fileName, incoming.mimeType);
+        if (started) {
+          incoming.useNativeAndroid = true;
+        }
+      } catch {
+        incoming.useNativeAndroid = false;
+      }
+    }
+
     this.emitTransfer(incoming);
     this.sendControl({ type: 'file-ack', id: transferId, accepted: true });
   }
@@ -591,7 +622,16 @@ export class P2PFileTransfer {
     const rx = this.activeReceive;
     if (!rx || rx.status !== 'active') return;
 
-    rx.chunks.push(arrayBuffer);
+    if (rx.useNativeAndroid && hasAndroidNativeSaver()) {
+      // Stream 16 KB chunk straight to Android Downloads via MediaStore (zero RAM bloat for huge videos!)
+      window.AndroidFileDragy.appendChunk(rx.id, arrayBufferToBase64(arrayBuffer));
+      // Keep lightweight preview chunks only for small images (<= 6 MB) for floating Edge preview reveal
+      if (rx.mimeType.startsWith('image/') && rx.fileSize <= 6 * 1024 * 1024 && Array.isArray(rx.chunks)) {
+        rx.chunks.push(arrayBuffer);
+      }
+    } else {
+      rx.chunks.push(arrayBuffer);
+    }
     rx.transferred += arrayBuffer.byteLength;
     rx.progress = rx.fileSize > 0 ? Math.min(100, (rx.transferred / rx.fileSize) * 100) : 100;
 
@@ -619,6 +659,41 @@ export class P2PFileTransfer {
   finalizeReceive(rx) {
     if (!rx || rx.status === 'completed') return;
     this.activeReceive = null;
+
+    if (rx.useNativeAndroid && hasAndroidNativeSaver()) {
+      try {
+        window.AndroidFileDragy.finishSave(rx.id);
+      } catch {
+        // Ignore native finalize errors
+      }
+
+      if (
+        this.onReceivePreview &&
+        typeof rx.mimeType === 'string' &&
+        rx.mimeType.startsWith('image/') &&
+        Array.isArray(rx.chunks) &&
+        rx.chunks.length > 0
+      ) {
+        const previewBlob = new Blob(rx.chunks, { type: rx.mimeType });
+        this.cleanupReceiveBuffers(rx);
+        this.onReceivePreview({
+          id: rx.id,
+          fileName: rx.fileName,
+          fileSize: rx.fileSize,
+          mimeType: rx.mimeType,
+          previewUrl: URL.createObjectURL(previewBlob),
+        });
+      } else {
+        this.cleanupReceiveBuffers(rx);
+      }
+
+      rx.progress = 100;
+      rx.transferred = rx.fileSize;
+      rx.status = 'completed';
+      rx.statusReason = 'Saved to Downloads · Cleared';
+      this.emitTransfer(rx);
+      return;
+    }
 
     const blob = new Blob(rx.chunks, { type: rx.mimeType || 'application/octet-stream' });
 
@@ -661,6 +736,13 @@ export class P2PFileTransfer {
 
   cleanupReceiveBuffers(rx) {
     if (!rx) return;
+    if (rx.useNativeAndroid && rx.status !== 'completed' && hasAndroidNativeSaver()) {
+      try {
+        window.AndroidFileDragy.abortSave(rx.id);
+      } catch {
+        // Ignore
+      }
+    }
     if (Array.isArray(rx.chunks)) {
       rx.chunks.length = 0;
     }

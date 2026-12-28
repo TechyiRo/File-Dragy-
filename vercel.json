@@ -18,9 +18,16 @@
       "headers": [
         { "key": "Cache-Control", "value": "no-store, must-revalidate" }
       ]
+    },
+    {
+      "source": "/downloads/(.*\\.apk)",
+      "headers": [
+        { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
+        { "key": "Content-Disposition", "value": "attachment; filename=\"FileDragy.apk\"" }
+      ]
     }
   ],
   "rewrites": [
-    { "source": "/((?!api/|css/|js/|vendor/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|css/|js/|vendor/|icons/|downloads/|manifest\\.json|sw\\.js).*)", "destination": "/index.html" }
   ]
 }

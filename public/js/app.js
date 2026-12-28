@@ -80,6 +80,11 @@ const el = {
   galleryGrid: document.getElementById('galleryGrid'),
   galleryEmpty: document.getElementById('galleryEmpty'),
   brandLogoBtn: document.getElementById('brandLogoBtn'),
+  scanQrBtn: document.getElementById('scanQrBtn'),
+  qrScannerModal: document.getElementById('qrScannerModal'),
+  qrScannerVideo: document.getElementById('qrScannerVideo'),
+  qrScannerStatus: document.getElementById('qrScannerStatus'),
+  closeQrScannerBtn: document.getElementById('closeQrScannerBtn'),
 };
 
 function getClientId() {
@@ -769,6 +774,163 @@ window.addEventListener('beforeunload', () => {
 
 el.brandLogoBtn?.addEventListener('click', () => {
   playIntroSplash();
+});
+
+// Hide Android APK download buttons when already running inside the native Android APK
+if (window.AndroidFileDragy) {
+  document.getElementById('downloadApkBtn')?.classList.add('hidden');
+  document.getElementById('footerApkBar')?.classList.add('hidden');
+}
+
+// Animated File-Spiral Showcase when hovering/tapping the Android App button
+function launchAndroidFileSpiral(triggerEl) {
+  const rect = triggerEl.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+
+  const burstLayer = document.createElement('div');
+  burstLayer.className = 'apk-spiral-burst';
+  burstLayer.style.left = `${cx}px`;
+  burstLayer.style.top = `${cy}px`;
+
+  // Expanding emerald-cyan spiral shockwave ring
+  const ring = document.createElement('span');
+  ring.className = 'apk-spiral-wave';
+  burstLayer.appendChild(ring);
+
+  // 8 miniature glowing file cards spiraling smoothly out from the button
+  const colors = ['#22d3ee', '#34d399', '#818cf8', '#38bdf8', '#c084fc', '#22d3ee', '#34d399', '#818cf8'];
+  for (let i = 0; i < 8; i++) {
+    const fileCard = document.createElement('span');
+    fileCard.className = 'apk-spiral-file';
+    const startAngle = (i / 8) * Math.PI * 2;
+    const endAngle = startAngle + Math.PI * 1.45;
+    const radius = 58 + (i % 3) * 18;
+    const midR = radius * 0.52;
+    const midAngle = startAngle + Math.PI * 0.65;
+
+    fileCard.style.setProperty('--mx', `${(Math.cos(midAngle) * midR).toFixed(1)}px`);
+    fileCard.style.setProperty('--my', `${(Math.sin(midAngle) * midR).toFixed(1)}px`);
+    fileCard.style.setProperty('--ex', `${(Math.cos(endAngle) * radius).toFixed(1)}px`);
+    fileCard.style.setProperty('--ey', `${(Math.sin(endAngle) * radius).toFixed(1)}px`);
+    fileCard.style.setProperty('--rot', `${Math.round((endAngle * 180) / Math.PI)}deg`);
+    fileCard.style.setProperty('--delay', `${i * 28}ms`);
+    fileCard.style.setProperty('--file-color', colors[i]);
+    burstLayer.appendChild(fileCard);
+  }
+
+  document.body.appendChild(burstLayer);
+  setTimeout(() => burstLayer.remove(), 950);
+}
+
+document.querySelectorAll('.apk-spiral-trigger').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (typeof navigator.vibrate === 'function') navigator.vibrate([15, 25, 20]);
+    btn.classList.remove('is-spiraling');
+    void btn.offsetWidth;
+    btn.classList.add('is-spiraling');
+    launchAndroidFileSpiral(btn);
+    showToast('Downloading FileDragy.apk for Android…', 'success');
+    setTimeout(() => btn.classList.remove('is-spiraling'), 850);
+  });
+});
+
+// Register Service Worker for offline shell support
+if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
+// In-App Camera QR Scanner (Android App & Mobile Chrome)
+let qrScanStream = null;
+let qrScanRaf = null;
+
+function extractRoomCodeFromQr(rawValue) {
+  const text = String(rawValue || '').trim();
+  if (/^[A-Za-z0-9]{6}$/.test(text)) return text.toUpperCase();
+  try {
+    const parsed = new URL(text);
+    const param = (parsed.searchParams.get('room') || '').trim().toUpperCase();
+    if (/^[A-Z0-9]{6}$/.test(param)) return param;
+  } catch {
+    const match = text.match(/[?&]room=([A-Za-z0-9]{6})/i);
+    if (match) return match[1].toUpperCase();
+  }
+  return null;
+}
+
+function stopQrScanner() {
+  if (qrScanRaf) {
+    cancelAnimationFrame(qrScanRaf);
+    qrScanRaf = null;
+  }
+  if (qrScanStream) {
+    qrScanStream.getTracks().forEach((t) => t.stop());
+    qrScanStream = null;
+  }
+  if (el.qrScannerVideo) {
+    el.qrScannerVideo.srcObject = null;
+  }
+  el.qrScannerModal?.classList.add('hidden');
+}
+
+async function startQrScanner() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    showToast('Camera access requires HTTPS or the installed Android app.', 'error');
+    return;
+  }
+
+  el.qrScannerModal?.classList.remove('hidden');
+  if (el.qrScannerStatus) el.qrScannerStatus.textContent = 'Starting camera…';
+
+  try {
+    qrScanStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false,
+    });
+    el.qrScannerVideo.srcObject = qrScanStream;
+    await el.qrScannerVideo.play();
+
+    if (typeof window.BarcodeDetector !== 'function') {
+      if (el.qrScannerStatus) {
+        el.qrScannerStatus.textContent = 'Point phone camera app at QR or type the 6-char room code.';
+      }
+      return;
+    }
+
+    const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+    if (el.qrScannerStatus) el.qrScannerStatus.textContent = 'Align laptop QR code inside the frame…';
+
+    const scanLoop = async () => {
+      if (!qrScanStream) return;
+      try {
+        const codes = await detector.detect(el.qrScannerVideo);
+        for (const item of codes) {
+          const code = extractRoomCodeFromQr(item.rawValue);
+          if (code) {
+            if (typeof navigator.vibrate === 'function') navigator.vibrate(30);
+            stopQrScanner();
+            joinRoom(code, true);
+            return;
+          }
+        }
+      } catch {
+        // Ignore single-frame detection errors
+      }
+      qrScanRaf = requestAnimationFrame(scanLoop);
+    };
+    qrScanRaf = requestAnimationFrame(scanLoop);
+  } catch {
+    if (el.qrScannerStatus) el.qrScannerStatus.textContent = 'Camera permission denied. Enter the 6-char code manually.';
+    showToast('Camera permission denied. You can still pair with the 6-char code.', 'error');
+  }
+}
+
+el.scanQrBtn?.addEventListener('click', () => startQrScanner());
+el.closeQrScannerBtn?.addEventListener('click', () => stopQrScanner());
+el.qrScannerModal?.addEventListener('click', (e) => {
+  if (e.target === el.qrScannerModal) stopQrScanner();
 });
 
 async function loadRuntimeConfig() {

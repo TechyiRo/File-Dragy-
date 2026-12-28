@@ -1,0 +1,16 @@
+{
+  "appId": "com.filedragy.app",
+  "appName": "FileDragy",
+  "webDir": "public",
+  "backgroundColor": "#1e222b",
+  "server": {
+    "url": "https://filedragy-helpdesk-spittechnolos-projects.vercel.app",
+    "cleartext": true,
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#1e222b",
+    "allowMixedContent": true,
+    "captureInput": true
+  }
+}

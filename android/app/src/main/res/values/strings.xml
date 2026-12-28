@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FileDragy</string>
+    <string name="title_activity_main">FileDragy</string>
+    <string name="package_name">com.filedragy.app</string>
+    <string name="custom_url_scheme">com.filedragy.app</string>
+</resources>
