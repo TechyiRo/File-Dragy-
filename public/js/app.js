@@ -82,8 +82,12 @@ const el = {
   brandLogoBtn: document.getElementById('brandLogoBtn'),
   scanQrBtn: document.getElementById('scanQrBtn'),
   qrScannerModal: document.getElementById('qrScannerModal'),
+  qrVideoFrame: document.getElementById('qrVideoFrame'),
   qrScannerVideo: document.getElementById('qrScannerVideo'),
+  qrFocusRing: document.getElementById('qrFocusRing'),
   qrScannerStatus: document.getElementById('qrScannerStatus'),
+  switchQrCamBtn: document.getElementById('switchQrCamBtn'),
+  torchQrBtn: document.getElementById('torchQrBtn'),
   closeQrScannerBtn: document.getElementById('closeQrScannerBtn'),
 };
 
@@ -842,37 +846,226 @@ if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || wi
   });
 }
 
-// In-App Camera QR Scanner (Android App & Mobile Chrome)
+// In-App HD Autofocus Camera QR Scanner (Android App & Mobile Chrome)
 let qrScanStream = null;
-let qrScanRaf = null;
+let qrScanTimer = null;
+let qrCameraList = [];
+let qrActiveCameraIdx = 0;
+let qrTorchOn = false;
+const qrOffscreenCanvas = document.createElement('canvas');
+const qrOffscreenCtx = qrOffscreenCanvas.getContext('2d', { willReadFrequently: true });
 
-function extractRoomCodeFromQr(rawValue) {
+function parseQrTarget(rawValue) {
   const text = String(rawValue || '').trim();
-  if (/^[A-Za-z0-9]{6}$/.test(text)) return text.toUpperCase();
+  if (/^[A-Za-z0-9]{6}$/.test(text)) {
+    return { code: text.toUpperCase(), fullUrl: null };
+  }
   try {
     const parsed = new URL(text);
     const param = (parsed.searchParams.get('room') || '').trim().toUpperCase();
-    if (/^[A-Z0-9]{6}$/.test(param)) return param;
+    if (/^[A-Z0-9]{6}$/.test(param)) {
+      return { code: param, fullUrl: parsed };
+    }
   } catch {
     const match = text.match(/[?&]room=([A-Za-z0-9]{6})/i);
-    if (match) return match[1].toUpperCase();
+    if (match) return { code: match[1].toUpperCase(), fullUrl: null };
   }
   return null;
 }
 
-function stopQrScanner() {
-  if (qrScanRaf) {
-    cancelAnimationFrame(qrScanRaf);
-    qrScanRaf = null;
+function handleDecodedQr(rawValue) {
+  const target = parseQrTarget(rawValue);
+  if (!target) return false;
+
+  if (typeof navigator.vibrate === 'function') navigator.vibrate(35);
+  stopQrScanner();
+
+  // If QR points to a different FileDragy host (e.g. laptop's local Wi-Fi IP with local TURN),
+  // switch straight to that host so both devices share the exact same signaling server!
+  if (
+    target.fullUrl &&
+    (target.fullUrl.protocol === 'http:' || target.fullUrl.protocol === 'https:') &&
+    target.fullUrl.origin !== window.location.origin
+  ) {
+    showToast(`Connecting to ${target.fullUrl.host} (Room ${target.code})…`, 'info');
+    window.location.href = target.fullUrl.toString();
+    return true;
+  }
+
+  joinRoom(target.code, true);
+  return true;
+}
+
+function stopCurrentQrTrack() {
+  if (qrScanTimer) {
+    clearTimeout(qrScanTimer);
+    qrScanTimer = null;
   }
   if (qrScanStream) {
     qrScanStream.getTracks().forEach((t) => t.stop());
     qrScanStream = null;
   }
+  qrTorchOn = false;
+  el.torchQrBtn?.classList.remove('is-active');
+}
+
+function stopQrScanner() {
+  stopCurrentQrTrack();
   if (el.qrScannerVideo) {
     el.qrScannerVideo.srcObject = null;
   }
   el.qrScannerModal?.classList.add('hidden');
+}
+
+async function applyCameraAutofocus(track, triggerSingleShot = false) {
+  if (!track || typeof track.getCapabilities !== 'function') return;
+  try {
+    const caps = track.getCapabilities();
+    if (Array.isArray(caps.focusMode)) {
+      if (triggerSingleShot && caps.focusMode.includes('single-shot')) {
+        await track.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] });
+      }
+      if (caps.focusMode.includes('continuous')) {
+        await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+      }
+    }
+    if (caps.zoom && caps.zoom.min <= 1.2 && caps.zoom.max >= 1.5 && !triggerSingleShot) {
+      // Slight 1.25x zoom keeps phone slightly farther from screen so rear lens stays razor-sharp
+      await track.applyConstraints({ advanced: [{ zoom: 1.25 }] }).catch(() => {});
+    }
+    el.torchQrBtn?.classList.toggle('hidden', !caps.torch);
+  } catch {
+    // Ignore unsupported camera constraints
+  }
+}
+
+function rankRearCameras(devices) {
+  const videos = devices.filter((d) => d.kind === 'videoinput');
+  const rear = videos.filter((d) => /back|rear|environment/i.test(d.label));
+  const pool = rear.length > 0 ? rear : videos;
+
+  // Prefer main wide-angle autofocus lens; push blurry fixed-focus macro/ultra-wide/depth lenses last
+  return [...pool].sort((a, b) => {
+    const score = (label) => {
+      const l = (label || '').toLowerCase();
+      let s = 50;
+      if (l.includes('camera2 0') || l.includes('main') || l.includes('back camera')) s -= 20;
+      if (l.includes('ultra') || l.includes('macro') || l.includes('depth') || l.includes('tele') || l.includes('0.5')) s += 35;
+      return s;
+    };
+    return score(a.label) - score(b.label);
+  });
+}
+
+async function openQrCameraStream(deviceId = null) {
+  stopCurrentQrTrack();
+
+  const videoConstraints = deviceId
+    ? {
+        deviceId: { exact: deviceId },
+        width: { ideal: 1920, min: 1280 },
+        height: { ideal: 1080, min: 720 },
+      }
+    : {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1920, min: 1280 },
+        height: { ideal: 1080, min: 720 },
+      };
+
+  try {
+    qrScanStream = await navigator.mediaDevices.getUserMedia({
+      video: videoConstraints,
+      audio: false,
+    });
+  } catch {
+    // Fallback if strict HD constraints are rejected by a device
+    qrScanStream = await navigator.mediaDevices.getUserMedia({
+      video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'environment' },
+      audio: false,
+    });
+  }
+
+  el.qrScannerVideo.srcObject = qrScanStream;
+  await el.qrScannerVideo.play();
+
+  const [track] = qrScanStream.getVideoTracks();
+  await applyCameraAutofocus(track, false);
+
+  // Discover all rear lenses once permission is granted so user can switch if needed
+  if (qrCameraList.length === 0 && navigator.mediaDevices?.enumerateDevices) {
+    try {
+      const allDevices = await navigator.mediaDevices.enumerateDevices();
+      qrCameraList = rankRearCameras(allDevices);
+      const currentId = track?.getSettings?.().deviceId;
+      const foundIdx = qrCameraList.findIndex((d) => d.deviceId === currentId);
+      qrActiveCameraIdx = foundIdx >= 0 ? foundIdx : 0;
+
+      // If browser initially picked a blurry macro/ultra-wide lens, auto-switch to main lens!
+      if (!deviceId && qrCameraList.length > 1 && qrActiveCameraIdx !== 0) {
+        qrActiveCameraIdx = 0;
+        await openQrCameraStream(qrCameraList[0].deviceId);
+        return;
+      }
+      el.switchQrCamBtn?.classList.toggle('hidden', qrCameraList.length <= 1);
+    } catch {
+      // Ignore enumerateDevices error
+    }
+  }
+
+  const nativeDetector = typeof window.BarcodeDetector === 'function'
+    ? new window.BarcodeDetector({ formats: ['qr_code'] })
+    : null;
+  const hasJsQr = typeof window.jsQR === 'function';
+
+  if (el.qrScannerStatus) {
+    el.qrScannerStatus.textContent = 'Align laptop QR code inside the frame (hold 20–30 cm away)';
+  }
+
+  const scanTick = async () => {
+    if (!qrScanStream) return;
+    const video = el.qrScannerVideo;
+
+    if (video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+      // 1. Try native BarcodeDetector first if available
+      if (nativeDetector) {
+        try {
+          const codes = await nativeDetector.detect(video);
+          for (const item of codes) {
+            if (handleDecodedQr(item.rawValue)) return;
+          }
+        } catch {
+          // Fall through to universal jsQR decoder
+        }
+      }
+
+      // 2. Universal jsQR fallback (works in 100% of Android System WebViews!)
+      if (hasJsQr && qrOffscreenCtx) {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        const cropSize = Math.min(vw, vh);
+        const sx = Math.floor((vw - cropSize) / 2);
+        const sy = Math.floor((vh - cropSize) / 2);
+        const targetDim = Math.min(640, cropSize);
+
+        if (qrOffscreenCanvas.width !== targetDim || qrOffscreenCanvas.height !== targetDim) {
+          qrOffscreenCanvas.width = targetDim;
+          qrOffscreenCanvas.height = targetDim;
+        }
+        qrOffscreenCtx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, targetDim, targetDim);
+        const imageData = qrOffscreenCtx.getImageData(0, 0, targetDim, targetDim);
+        const decoded = window.jsQR(imageData.data, targetDim, targetDim, {
+          inversionAttempts: 'attemptBoth',
+        });
+        if (decoded && decoded.data && handleDecodedQr(decoded.data)) {
+          return;
+        }
+      }
+    }
+
+    qrScanTimer = setTimeout(scanTick, 130);
+  };
+
+  qrScanTimer = setTimeout(scanTick, 150);
 }
 
 async function startQrScanner() {
@@ -881,48 +1074,19 @@ async function startQrScanner() {
     return;
   }
 
+  qrCameraList = [];
+  qrActiveCameraIdx = 0;
+  el.switchQrCamBtn?.classList.add('hidden');
+  el.torchQrBtn?.classList.add('hidden');
   el.qrScannerModal?.classList.remove('hidden');
-  if (el.qrScannerStatus) el.qrScannerStatus.textContent = 'Starting camera…';
+  if (el.qrScannerStatus) el.qrScannerStatus.textContent = 'Starting HD autofocus camera…';
 
   try {
-    qrScanStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } },
-      audio: false,
-    });
-    el.qrScannerVideo.srcObject = qrScanStream;
-    await el.qrScannerVideo.play();
-
-    if (typeof window.BarcodeDetector !== 'function') {
-      if (el.qrScannerStatus) {
-        el.qrScannerStatus.textContent = 'Point phone camera app at QR or type the 6-char room code.';
-      }
-      return;
-    }
-
-    const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-    if (el.qrScannerStatus) el.qrScannerStatus.textContent = 'Align laptop QR code inside the frame…';
-
-    const scanLoop = async () => {
-      if (!qrScanStream) return;
-      try {
-        const codes = await detector.detect(el.qrScannerVideo);
-        for (const item of codes) {
-          const code = extractRoomCodeFromQr(item.rawValue);
-          if (code) {
-            if (typeof navigator.vibrate === 'function') navigator.vibrate(30);
-            stopQrScanner();
-            joinRoom(code, true);
-            return;
-          }
-        }
-      } catch {
-        // Ignore single-frame detection errors
-      }
-      qrScanRaf = requestAnimationFrame(scanLoop);
-    };
-    qrScanRaf = requestAnimationFrame(scanLoop);
+    await openQrCameraStream(null);
   } catch {
-    if (el.qrScannerStatus) el.qrScannerStatus.textContent = 'Camera permission denied. Enter the 6-char code manually.';
+    if (el.qrScannerStatus) {
+      el.qrScannerStatus.textContent = 'Camera permission denied. Enter the 6-char room code manually.';
+    }
     showToast('Camera permission denied. You can still pair with the 6-char code.', 'error');
   }
 }
@@ -931,6 +1095,41 @@ el.scanQrBtn?.addEventListener('click', () => startQrScanner());
 el.closeQrScannerBtn?.addEventListener('click', () => stopQrScanner());
 el.qrScannerModal?.addEventListener('click', (e) => {
   if (e.target === el.qrScannerModal) stopQrScanner();
+});
+
+// Tap viewfinder to refocus rear camera
+el.qrVideoFrame?.addEventListener('click', async () => {
+  const track = qrScanStream?.getVideoTracks?.()[0];
+  if (!track) return;
+  el.qrFocusRing?.classList.remove('is-pulsing');
+  void el.qrFocusRing?.offsetWidth;
+  el.qrFocusRing?.classList.add('is-pulsing');
+  await applyCameraAutofocus(track, true);
+});
+
+// Switch between rear lenses (fixes phones that default to blurry ultra-wide/macro lens)
+el.switchQrCamBtn?.addEventListener('click', async () => {
+  if (qrCameraList.length <= 1) return;
+  qrActiveCameraIdx = (qrActiveCameraIdx + 1) % qrCameraList.length;
+  if (el.qrScannerStatus) el.qrScannerStatus.textContent = `Switching lens (${qrActiveCameraIdx + 1}/${qrCameraList.length})…`;
+  try {
+    await openQrCameraStream(qrCameraList[qrActiveCameraIdx].deviceId);
+  } catch {
+    showToast('Could not switch camera lens.', 'error');
+  }
+});
+
+// Toggle rear flashlight for dark rooms
+el.torchQrBtn?.addEventListener('click', async () => {
+  const track = qrScanStream?.getVideoTracks?.()[0];
+  if (!track) return;
+  qrTorchOn = !qrTorchOn;
+  try {
+    await track.applyConstraints({ advanced: [{ torch: qrTorchOn }] });
+    el.torchQrBtn.classList.toggle('is-active', qrTorchOn);
+  } catch {
+    qrTorchOn = false;
+  }
 });
 
 async function loadRuntimeConfig() {

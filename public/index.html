@@ -227,17 +227,22 @@
       <div class="qr-scanner-header">
         <div>
           <h3>Scan Desktop QR Code</h3>
-          <p class="panel-caption">Point camera at the QR code on your laptop</p>
+          <p class="panel-caption">Hold 20–30 cm away · Tap video to refocus</p>
         </div>
         <button id="closeQrScannerBtn" type="button" class="btn-icon" aria-label="Close scanner">×</button>
       </div>
-      <div class="qr-video-frame">
+      <div class="qr-video-frame" id="qrVideoFrame">
         <video id="qrScannerVideo" playsinline autoplay muted></video>
         <div class="qr-reticle" aria-hidden="true">
           <div class="qr-reticle-beam"></div>
         </div>
+        <div id="qrFocusRing" class="qr-focus-ring" aria-hidden="true"></div>
       </div>
-      <p id="qrScannerStatus" class="qr-scanner-status">Starting camera…</p>
+      <div class="qr-scanner-controls">
+        <button id="switchQrCamBtn" type="button" class="btn btn-neu btn-xs hidden">Switch Lens</button>
+        <button id="torchQrBtn" type="button" class="btn btn-neu btn-xs hidden">Flashlight</button>
+      </div>
+      <p id="qrScannerStatus" class="qr-scanner-status">Starting HD autofocus camera…</p>
     </div>
   </div>
 
@@ -652,8 +657,9 @@
     </footer>
   </div>
 
-  <!-- Local lightweight QR code generator (works offline on local Wi-Fi) -->
+  <!-- Local lightweight QR generator & universal jsQR scanner (works offline & in Android WebView) -->
   <script src="/vendor/qrcode.js"></script>
+  <script src="/vendor/jsQR.js"></script>
   <script type="module" src="/js/app.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* FileDragy Service Worker — Network-first shell caching, never caches signaling or API */
-const CACHE_NAME = 'filedragy-shell-v1';
+const CACHE_NAME = 'filedragy-shell-v2';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -12,6 +12,7 @@ const SHELL_ASSETS = [
   '/js/intro.js',
   '/js/utils.js',
   '/vendor/qrcode.js',
+  '/vendor/jsQR.js',
   '/icons/icon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

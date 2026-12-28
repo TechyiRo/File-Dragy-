@@ -6,7 +6,8 @@
   "server": {
     "url": "https://filedragy-helpdesk-spittechnolos-projects.vercel.app",
     "cleartext": true,
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "allowNavigation": ["*"]
   },
   "android": {
     "backgroundColor": "#1e222b",

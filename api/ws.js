@@ -26,7 +26,7 @@ function safeSend(ws, payload) {
 }
 
 // In-memory room registry shared across concurrent Fluid Compute connections
-const rooms = new Map();
+const rooms = globalThis.__filedragyRooms || (globalThis.__filedragyRooms = new Map());
 
 function pruneClosedSockets(room) {
   if (!room) return;
