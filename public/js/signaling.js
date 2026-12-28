@@ -21,16 +21,31 @@ export class SignalingClient {
     this.reconnectTimer = null;
     this.pendingQueue = [];
 
-    // HTTP signaling mode state
+    // HTTP signaling mode state (CRDT key-per-writer sync)
     this.httpActive = false;
     this.httpRoom = '';
     this.httpClientId = '';
-    this.httpSeq = 0;
+    this.httpDeviceName = '';
+    this.httpPeerId = '';
+    this.httpSeenOfferNonce = '';
+    this.httpSeenAnswerNonce = '';
+    this.httpSeenIceCount = 0;
+    this.httpOwnIceList = [];
     this.httpPollTimer = null;
     this.httpP2pConnected = false;
     this.httpSendChain = Promise.resolve();
     this.iceBatchBuffer = [];
     this.iceBatchTimer = null;
+  }
+
+  resetHttpRoomSync() {
+    this.httpSeenOfferNonce = '';
+    this.httpSeenAnswerNonce = '';
+    this.httpSeenIceCount = 0;
+    this.httpOwnIceList = [];
+    clearTimeout(this.iceBatchTimer);
+    this.iceBatchTimer = null;
+    this.iceBatchBuffer = [];
   }
 
   setMode(mode) {
@@ -159,29 +174,42 @@ export class SignalingClient {
     if (payload.type === 'join') {
       const nextRoom = String(payload.room || '').trim().toUpperCase();
       const nextClient = String(payload.clientId || '').trim();
-      if (nextRoom !== this.httpRoom) {
-        this.httpSeq = 0;
+      if (this.httpRoom && this.httpClientId && nextRoom !== this.httpRoom) {
+        const oldRoom = this.httpRoom;
+        const oldClient = this.httpClientId;
+        fetch(this.getHttpEndpoint(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'leave', room: oldRoom, clientId: oldClient }),
+          cache: 'no-store',
+        }).catch(() => {});
       }
+      this.httpPeerId = '';
+      this.resetHttpRoomSync();
       this.httpRoom = nextRoom;
       if (nextClient) this.httpClientId = nextClient;
+      if (typeof payload.deviceName === 'string' && payload.deviceName.trim()) {
+        this.httpDeviceName = payload.deviceName.trim();
+      }
     }
 
-    // Batch rapid trickle ICE candidates over 60ms into one ordered POST
+    // Cumulative ICE state: send full candidate list after 80ms debounce so no candidate is ever lost
     if (payload.type === 'ice-candidate' && payload.candidate) {
-      this.iceBatchBuffer.push(payload.candidate);
+      if (this.httpOwnIceList.length < 60) {
+        this.httpOwnIceList.push(payload.candidate);
+      }
       if (!this.iceBatchTimer) {
         this.iceBatchTimer = setTimeout(() => {
           this.iceBatchTimer = null;
-          const batch = this.iceBatchBuffer.splice(0, this.iceBatchBuffer.length);
-          if (batch.length > 0 && this.httpRoom && this.httpClientId) {
+          if (this.httpOwnIceList.length > 0 && this.httpRoom && this.httpClientId) {
             this.enqueueHttpPost({
-              type: 'ice-batch',
+              type: 'ice-state',
               room: this.httpRoom,
               clientId: this.httpClientId,
-              candidates: batch,
+              candidates: [...this.httpOwnIceList],
             });
           }
-        }, 60);
+        }, 80);
       }
       return;
     }
@@ -191,6 +219,10 @@ export class SignalingClient {
       room: payload.room || this.httpRoom,
       clientId: payload.clientId || this.httpClientId,
     };
+
+    if ((payload.type === 'offer' || payload.type === 'answer') && !body.deviceName && this.httpDeviceName) {
+      body.deviceName = this.httpDeviceName;
+    }
 
     this.enqueueHttpPost(body, payload.type === 'join');
   }
@@ -207,6 +239,14 @@ export class SignalingClient {
         });
         if (!res.ok) return;
         const data = await res.json().catch(() => null);
+        if (body.type === 'join' && data) {
+          if (data.type === 'room-joined') {
+            // Set peerId BEFORE dispatching onMessage to prevent duplicate startConnection on next poll
+            this.httpPeerId = data.peers === 2 ? (data.peerId || '') : '';
+          } else if (data.type === 'room-reattached' && data.peerId) {
+            this.httpPeerId = data.peerId;
+          }
+        }
         if (data && typeof data.type === 'string') {
           this.onMessage?.(data);
         }
@@ -226,16 +266,73 @@ export class SignalingClient {
     const pollOnce = async () => {
       if (!this.httpActive || !this.httpRoom || !this.httpClientId) return;
       try {
-        const url = `${this.getHttpEndpoint()}?room=${encodeURIComponent(this.httpRoom)}&clientId=${encodeURIComponent(this.httpClientId)}&since=${this.httpSeq}`;
+        const url = `${this.getHttpEndpoint()}?room=${encodeURIComponent(this.httpRoom)}&clientId=${encodeURIComponent(this.httpClientId)}`;
         const res = await fetch(url, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
-          if (typeof data.seq === 'number' && data.seq > this.httpSeq) {
-            this.httpSeq = data.seq;
-          }
-          if (Array.isArray(data.messages)) {
-            for (const msg of data.messages) {
-              this.onMessage?.(msg);
+          if (data && data.ok) {
+            const hasIncomingOffer = Boolean(data.offer && data.offer.sdp && data.offer.nonce);
+
+            // 1. Peer joined / replaced
+            if (data.peerId && data.peerId !== this.httpPeerId) {
+              this.httpPeerId = data.peerId;
+              this.resetHttpRoomSync();
+              if (data.role === 'initiator') {
+                this.onMessage?.({
+                  type: 'peer-joined',
+                  room: data.room || this.httpRoom,
+                  role: 'initiator',
+                  peers: 2,
+                  peerDevice: data.peerDevice || 'Peer Device',
+                });
+              } else if (!hasIncomingOffer) {
+                this.onMessage?.({
+                  type: 'room-joined',
+                  room: data.room || this.httpRoom,
+                  role: 'responder',
+                  peers: 2,
+                  peerDevice: data.peerDevice || 'Peer Device',
+                });
+              }
+            } else if (!data.peerId && this.httpPeerId) {
+              // 2. Peer left
+              this.httpPeerId = '';
+              this.resetHttpRoomSync();
+              this.onMessage?.({
+                type: 'peer-left',
+                room: data.room || this.httpRoom,
+                role: 'initiator',
+                peers: 1,
+              });
+            }
+
+            // 3. New offer (nonce-deduped)
+            if (hasIncomingOffer && data.offer.nonce !== this.httpSeenOfferNonce) {
+              this.httpSeenOfferNonce = data.offer.nonce;
+              this.onMessage?.({
+                type: 'offer',
+                sdp: data.offer.sdp,
+                peerDevice: data.offer.peerDevice || data.peerDevice || '',
+              });
+            }
+
+            // 4. New answer (nonce-deduped)
+            if (data.answer && data.answer.sdp && data.answer.nonce && data.answer.nonce !== this.httpSeenAnswerNonce) {
+              this.httpSeenAnswerNonce = data.answer.nonce;
+              this.onMessage?.({
+                type: 'answer',
+                sdp: data.answer.sdp,
+                peerDevice: data.answer.peerDevice || data.peerDevice || '',
+              });
+            }
+
+            // 5. Cumulative peer ICE candidates
+            if (Array.isArray(data.peerIce) && data.peerIce.length > this.httpSeenIceCount) {
+              const fresh = data.peerIce.slice(this.httpSeenIceCount);
+              this.httpSeenIceCount = data.peerIce.length;
+              for (const candidate of fresh) {
+                this.onMessage?.({ type: 'ice-candidate', candidate });
+              }
             }
           }
         }
@@ -244,13 +341,13 @@ export class SignalingClient {
       }
 
       if (this.httpActive) {
-        // Fast 650ms polling during pairing; slow 8s heartbeat once P2P DataChannel is open
-        const nextDelay = this.httpP2pConnected ? 8000 : 650;
+        // Fast 600ms polling during pairing; slow 8s heartbeat once P2P DataChannel is open
+        const nextDelay = this.httpP2pConnected ? 8000 : 600;
         this.httpPollTimer = setTimeout(pollOnce, nextDelay);
       }
     };
 
-    this.httpPollTimer = setTimeout(pollOnce, 450);
+    this.httpPollTimer = setTimeout(pollOnce, 400);
   }
 
   disconnect() {

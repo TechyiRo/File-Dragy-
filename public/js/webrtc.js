@@ -55,6 +55,7 @@ export class P2PFileTransfer {
     signaling,
     getAutoAccept,
     onStateChange,
+    onPairingStage,
     onTransferUpdate,
     onIncomingOffer,
     onEdgeEvent,
@@ -64,6 +65,7 @@ export class P2PFileTransfer {
     this.signaling = signaling;
     this.getAutoAccept = getAutoAccept;
     this.onStateChange = onStateChange;
+    this.onPairingStage = onPairingStage;
     this.onTransferUpdate = onTransferUpdate;
     this.onIncomingOffer = onIncomingOffer;
     this.onEdgeEvent = onEdgeEvent;
@@ -74,6 +76,7 @@ export class P2PFileTransfer {
     this.dc = null;
     this.role = null;
     this.pendingIceCandidates = [];
+    this.candidateStats = { host: 0, srflx: 0, relay: 0 };
     this.remoteDescriptionSet = false;
     this.retryCount = 0;
     this.iceServers = DEFAULT_ICE_SERVERS;
@@ -120,6 +123,11 @@ export class P2PFileTransfer {
     return this.iceConfigPromise;
   }
 
+  formatCandidateStats() {
+    const s = this.candidateStats || { host: 0, srflx: 0, relay: 0 };
+    return `host:${s.host} srflx:${s.srflx} relay:${s.relay}`;
+  }
+
   /**
    * Starts a fresh RTCPeerConnection for the current room pair.
    */
@@ -139,6 +147,10 @@ export class P2PFileTransfer {
     pc.onicecandidate = (event) => {
       if (event.candidate && event.candidate.candidate) {
         const c = event.candidate;
+        const typeMatch = / typ (host|srflx|relay)\b/.exec(c.candidate);
+        if (typeMatch) {
+          this.candidateStats[typeMatch[1]] += 1;
+        }
         this.signaling.send({
           type: 'ice-candidate',
           candidate: {
@@ -175,7 +187,9 @@ export class P2PFileTransfer {
 
     pc.oniceconnectionstatechange = () => {
       const iceState = pc.iceConnectionState;
-      if (iceState === 'connected' || iceState === 'completed') {
+      if (iceState === 'checking') {
+        this.onPairingStage?.(`Testing direct P2P path (${this.formatCandidateStats()})…`);
+      } else if (iceState === 'connected' || iceState === 'completed') {
         if (this.dc && this.dc.readyState === 'open') {
           this.retryCount = 0;
           this.onStateChange?.('connected');
@@ -184,6 +198,7 @@ export class P2PFileTransfer {
         if (this.role === 'initiator' && this.retryCount < 1) {
           this.retryCount += 1;
           this.onStateChange?.('pairing');
+          this.onPairingStage?.('Retrying P2P ICE negotiation…');
           setTimeout(() => {
             if (!this.isConnected() && this.role === 'initiator') {
               this.startConnection('initiator').catch(() => {});
@@ -191,7 +206,7 @@ export class P2PFileTransfer {
           }, 1200);
         } else {
           this.onStateChange?.('disconnected');
-          this.onError?.('Direct P2P blocked by Mobile Hotspot / 4G NAT. Connect both devices to the same Wi-Fi, add TURN keys in Vercel, or scan your laptop local Wi-Fi QR.');
+          this.onError?.(`Direct P2P blocked by Mobile Hotspot / 4G NAT (${this.formatCandidateStats()}). Connect both devices to the same Wi-Fi, add TURN keys in Vercel, or scan your laptop local Wi-Fi QR.`);
         }
       }
     };
@@ -209,6 +224,7 @@ export class P2PFileTransfer {
           sdp: pc.localDescription.sdp,
         },
       });
+      this.onPairingStage?.('Offer sent · Waiting for peer answer…');
     } else {
       pc.ondatachannel = (event) => {
         this.setupDataChannel(event.channel);
@@ -233,6 +249,7 @@ export class P2PFileTransfer {
         sdp: this.pc.localDescription.sdp,
       },
     });
+    this.onPairingStage?.('Answer sent · Gathering network routes…');
   }
 
   async handleAnswer(sdp) {
@@ -240,6 +257,7 @@ export class P2PFileTransfer {
     await this.pc.setRemoteDescription(new RTCSessionDescription(sdp));
     this.remoteDescriptionSet = true;
     await this.flushPendingIce();
+    this.onPairingStage?.('Answer received · Checking network routes…');
   }
 
   async handleIceCandidate(candidate) {
@@ -935,6 +953,7 @@ export class P2PFileTransfer {
   resetPeerConnection() {
     this.abortAllTransfers('Session reset');
     this.pendingIceCandidates = [];
+    this.candidateStats = { host: 0, srflx: 0, relay: 0 };
     this.remoteDescriptionSet = false;
 
     if (this.dc) {

@@ -315,7 +315,7 @@ async function runTests() {
     await new Promise((r) => setTimeout(r, 80));
     assert.strictEqual(rooms.size, 0);
 
-    // 5. Test Vercel Runtime Cache Shared Signaling (/api/signal.js) end-to-end
+    // 5. Test Vercel Runtime Cache Shared Signaling (/api/signal.js v2 CRDT key-per-writer)
     const signalHandler = require('../api/signal');
     async function invokeSignal(method, urlPath, body = null) {
       let statusCode = 200;
@@ -340,27 +340,49 @@ async function runTests() {
     assert.strictEqual(sJoinB.payload.type, 'room-joined');
     assert.strictEqual(sJoinB.payload.role, 'responder');
     assert.strictEqual(sJoinB.payload.peers, 2);
+    assert.strictEqual(sJoinB.payload.peerId, 'web-a');
     assert.strictEqual(sJoinB.payload.peerDevice, 'Windows PC');
 
-    const sPollA = await invokeSignal('GET', '/api/signal?room=VCL999&clientId=web-a&since=0');
-    assert.strictEqual(sPollA.payload.messages.length, 1);
-    assert.strictEqual(sPollA.payload.messages[0].type, 'peer-joined');
-    assert.strictEqual(sPollA.payload.messages[0].peerDevice, 'Android App');
+    const sPollA = await invokeSignal('GET', '/api/signal?room=VCL999&clientId=web-a');
+    assert.strictEqual(sPollA.payload.ok, true);
+    assert.strictEqual(sPollA.payload.role, 'initiator');
+    assert.strictEqual(sPollA.payload.peers, 2);
+    assert.strictEqual(sPollA.payload.peerId, 'and-b');
+    assert.strictEqual(sPollA.payload.peerDevice, 'Android App');
 
-    // Offer + batched ICE from Web -> Android
-    await invokeSignal('POST', '/api/signal', { type: 'offer', room: 'VCL999', clientId: 'web-a', sdp: { type: 'offer', sdp: 'v=0-vercel' } });
-    await invokeSignal('POST', '/api/signal', { type: 'ice-batch', room: 'VCL999', clientId: 'web-a', candidates: [{ candidate: 'cand-1' }, { candidate: 'cand-2' }] });
+    // Offer + cumulative ICE state from Web -> Android
+    const sOffer = await invokeSignal('POST', '/api/signal', { type: 'offer', room: 'VCL999', clientId: 'web-a', deviceName: 'Windows PC', sdp: { type: 'offer', sdp: 'v=0-vercel' } });
+    assert.strictEqual(sOffer.payload.ok, true);
+    assert.ok(sOffer.payload.nonce);
+    await invokeSignal('POST', '/api/signal', { type: 'ice-state', room: 'VCL999', clientId: 'web-a', candidates: [{ candidate: 'cand-1' }, { candidate: 'cand-2' }] });
 
-    const sPollB = await invokeSignal('GET', '/api/signal?room=VCL999&clientId=and-b&since=0');
-    assert.strictEqual(sPollB.payload.messages.length, 3);
-    assert.strictEqual(sPollB.payload.messages[0].type, 'offer');
-    assert.strictEqual(sPollB.payload.messages[1].candidate.candidate, 'cand-1');
-    assert.strictEqual(sPollB.payload.messages[2].candidate.candidate, 'cand-2');
+    const sPollB = await invokeSignal('GET', '/api/signal?room=VCL999&clientId=and-b');
+    assert.strictEqual(sPollB.payload.ok, true);
+    assert.strictEqual(sPollB.payload.offer.sdp.sdp, 'v=0-vercel');
+    assert.strictEqual(sPollB.payload.offer.nonce, sOffer.payload.nonce);
+    assert.strictEqual(sPollB.payload.peerIce.length, 2);
+    assert.strictEqual(sPollB.payload.peerIce[0].candidate, 'cand-1');
+    assert.strictEqual(sPollB.payload.peerIce[1].candidate, 'cand-2');
+
+    // Answer + cumulative ICE state from Android -> Web
+    const sAnswer = await invokeSignal('POST', '/api/signal', { type: 'answer', room: 'VCL999', clientId: 'and-b', deviceName: 'Android App', sdp: { type: 'answer', sdp: 'v=0-android' } });
+    assert.strictEqual(sAnswer.payload.ok, true);
+    await invokeSignal('POST', '/api/signal', { type: 'ice-state', room: 'VCL999', clientId: 'and-b', candidates: [{ candidate: 'cand-b1' }] });
+
+    const sPollAWithAns = await invokeSignal('GET', '/api/signal?room=VCL999&clientId=web-a');
+    assert.strictEqual(sPollAWithAns.payload.answer.sdp.sdp, 'v=0-android');
+    assert.strictEqual(sPollAWithAns.payload.answer.nonce, sAnswer.payload.nonce);
+    assert.strictEqual(sPollAWithAns.payload.peerIce.length, 1);
+    assert.strictEqual(sPollAWithAns.payload.peerIce[0].candidate, 'cand-b1');
 
     // Leave cleanup
     await invokeSignal('POST', '/api/signal', { type: 'leave', room: 'VCL999', clientId: 'and-b' });
-    const sPollA2 = await invokeSignal('GET', `/api/signal?room=VCL999&clientId=web-a&since=${sPollA.payload.seq}`);
-    assert.strictEqual(sPollA2.payload.messages[0].type, 'peer-left');
+    const sPollA2 = await invokeSignal('GET', '/api/signal?room=VCL999&clientId=web-a');
+    assert.strictEqual(sPollA2.payload.peers, 1);
+    assert.strictEqual(sPollA2.payload.peerId, '');
+    assert.strictEqual(sPollA2.payload.offer, null);
+    assert.strictEqual(sPollA2.payload.answer, null);
+    assert.deepStrictEqual(sPollA2.payload.peerIce, []);
 
     console.log('ALL SIGNALING, VERCEL SHARED CACHE, LOCAL TCP/UDP TURN RELAY & ZERO-STORAGE TESTS PASSED!');
   } finally {

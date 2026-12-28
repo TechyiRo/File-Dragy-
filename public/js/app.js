@@ -453,7 +453,7 @@ const signaling = new SignalingClient({
           state.peerDeviceName = msg.peerDevice || 'Peer Device';
           if (!p2p.isConnected()) {
             setConnectionState('pairing');
-            await p2p.startConnection('responder');
+            await p2p.startConnection(msg.role === 'initiator' ? 'initiator' : 'responder');
           }
         } else if (!p2p.isConnected()) {
           setConnectionState('waiting');
@@ -522,6 +522,11 @@ const p2p = new P2PFileTransfer({
       edgeController?.onPeerConnected(state.peerDeviceName, p2p.role === 'initiator');
     } else if (nextState === 'waiting' || nextState === 'disconnected') {
       edgeController?.onPeerDisconnected();
+    }
+  },
+  onPairingStage: (stageText) => {
+    if (state.connectionState === 'pairing' && el.dropZoneSubtitle) {
+      el.dropZoneSubtitle.textContent = stageText;
     }
   },
   onTransferUpdate: (tx) => {
