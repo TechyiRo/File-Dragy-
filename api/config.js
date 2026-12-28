@@ -6,7 +6,7 @@
  * peers landing on different Fluid Compute instances ALWAYS see each other and pair.
  * If SIGNALING_URL is set, switches automatically to external WebSocket signaling.
  */
-module.exports = function handler(req, res) {
+module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
 
@@ -25,6 +25,34 @@ module.exports = function handler(req, res) {
     if (process.env.TURN_USERNAME) turnConfig.username = process.env.TURN_USERNAME;
     if (process.env.TURN_CREDENTIAL) turnConfig.credential = process.env.TURN_CREDENTIAL;
     iceServers.push(turnConfig);
+  }
+
+  // Optional dynamic Metered TURN credentials (20 GB/mo free tier) for Hotspot / 4G Symmetric NAT
+  const meteredDomain = (process.env.METERED_DOMAIN || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const meteredApiKey = (process.env.METERED_API_KEY || '').trim();
+  if (meteredDomain && meteredApiKey) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    try {
+      const meteredRes = await fetch(
+        `https://${meteredDomain}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredApiKey)}`,
+        { signal: controller.signal }
+      );
+      if (meteredRes.ok) {
+        const dynamicServers = await meteredRes.json();
+        if (Array.isArray(dynamicServers)) {
+          for (const entry of dynamicServers) {
+            if (entry && entry.urls) {
+              iceServers.push(entry);
+            }
+          }
+        }
+      }
+    } catch {
+      // Keep STUN / static TURN fallback gracefully
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   res.status(200).json({

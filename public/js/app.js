@@ -197,6 +197,7 @@ async function loadNetworkInfo() {
 
 // Connection state UI updates
 function setConnectionState(nextState) {
+  const prevState = state.connectionState;
   state.connectionState = nextState;
   const labels = {
     waiting: 'Waiting',
@@ -217,8 +218,10 @@ function setConnectionState(nextState) {
   el.dropZone.classList.toggle('is-locked', !isConnected);
   el.browseFilesBtn.disabled = !isConnected;
 
-  clearTimeout(state.pairingTimeout);
-  el.retryPairBtn.classList.add('hidden');
+  if (nextState !== 'pairing') {
+    clearTimeout(state.pairingTimeout);
+    el.retryPairBtn.classList.add('hidden');
+  }
 
   if (isConnected) {
     el.peerDeviceName.textContent = state.peerDeviceName;
@@ -232,15 +235,19 @@ function setConnectionState(nextState) {
       el.dropZoneSubtitle.textContent = `Paired with ${state.peerDeviceName} in room ${state.roomCode}. Send from either device with DTLS encryption.`;
     }
   } else if (nextState === 'pairing') {
-    el.dropZoneTitle.textContent = 'Establishing encrypted P2P link…';
-    el.dropZoneSubtitle.textContent = 'Exchanging WebRTC ICE candidates and DTLS handshake.';
-    state.pairingTimeout = setTimeout(() => {
-      if (state.connectionState === 'pairing') {
-        el.dropZoneTitle.textContent = 'Still pairing over Wi-Fi…';
-        el.dropZoneSubtitle.textContent = 'If stuck, make sure both devices are on the same Wi-Fi without AP isolation and Windows Firewall allows browser UDP.';
-        el.retryPairBtn.classList.remove('hidden');
-      }
-    }, 8000);
+    if (prevState !== 'pairing') {
+      clearTimeout(state.pairingTimeout);
+      el.retryPairBtn.classList.add('hidden');
+      el.dropZoneTitle.textContent = 'Establishing encrypted P2P link…';
+      el.dropZoneSubtitle.textContent = 'Exchanging WebRTC ICE candidates and DTLS handshake.';
+      state.pairingTimeout = setTimeout(() => {
+        if (state.connectionState === 'pairing') {
+          el.dropZoneTitle.textContent = 'Still pairing over Wi-Fi…';
+          el.dropZoneSubtitle.textContent = 'If stuck, make sure both devices are on the same Wi-Fi without AP isolation and Windows Firewall allows browser UDP.';
+          el.retryPairBtn.classList.remove('hidden');
+        }
+      }, 8000);
+    }
   } else if (nextState === 'disconnected') {
     el.dropZoneTitle.textContent = 'Connection lost';
     el.dropZoneSubtitle.textContent = 'Tap Retry Pairing or re-enter the room code to reconnect.';
@@ -903,8 +910,20 @@ let qrScanTimer = null;
 let qrCameraList = [];
 let qrActiveCameraIdx = 0;
 let qrTorchOn = false;
+let qrScanHandled = false;
 const qrOffscreenCanvas = document.createElement('canvas');
 const qrOffscreenCtx = qrOffscreenCanvas.getContext('2d', { willReadFrequently: true });
+
+function isSameVercelBackend(originA, originB) {
+  try {
+    const a = new URL(originA).hostname.toLowerCase();
+    const b = new URL(originB).hostname.toLowerCase();
+    const isFdVercel = (h) => h.endsWith('.vercel.app') && h.startsWith('filedragy');
+    return isFdVercel(a) && isFdVercel(b);
+  } catch {
+    return false;
+  }
+}
 
 function parseQrTarget(rawValue) {
   const text = String(rawValue || '').trim();
@@ -925,18 +944,22 @@ function parseQrTarget(rawValue) {
 }
 
 function handleDecodedQr(rawValue) {
+  if (qrScanHandled) return true;
   const target = parseQrTarget(rawValue);
   if (!target) return false;
+  qrScanHandled = true;
 
   if (typeof navigator.vibrate === 'function') navigator.vibrate(35);
   stopQrScanner();
 
-  // If QR points to a different FileDragy host (e.g. laptop's local Wi-Fi IP with local TURN),
-  // switch straight to that host so both devices share the exact same signaling server!
+  // If QR points to a DIFFERENT FileDragy host (e.g. laptop's local Wi-Fi IP with local TURN),
+  // switch straight to that host so both devices share the exact same signaling server.
+  // Same Vercel backend aliases (e.g. filedragy.vercel.app vs project preview alias) join in-place!
   if (
     target.fullUrl &&
     (target.fullUrl.protocol === 'http:' || target.fullUrl.protocol === 'https:') &&
-    target.fullUrl.origin !== window.location.origin
+    target.fullUrl.origin !== window.location.origin &&
+    !isSameVercelBackend(target.fullUrl.origin, window.location.origin)
   ) {
     showToast(`Connecting to ${target.fullUrl.host} (Room ${target.code})…`, 'info');
     window.location.href = target.fullUrl.toString();
@@ -1125,6 +1148,7 @@ async function startQrScanner() {
     return;
   }
 
+  qrScanHandled = false;
   qrCameraList = [];
   qrActiveCameraIdx = 0;
   el.switchQrCamBtn?.classList.add('hidden');
@@ -1195,13 +1219,20 @@ async function loadRuntimeConfig() {
 
 // Boot Application
 async function init() {
-  // Start cinematic splash intro immediately while signaling & pairing connect in background
-  playIntroSplash();
-
   const params = new URLSearchParams(window.location.search);
   const urlRoom = (params.get('room') || '').trim().toUpperCase();
   const openedViaLink = /^[A-Z0-9]{6}$/.test(urlRoom);
   const initialRoom = openedViaLink ? urlRoom : generateRoomCode();
+
+  // When opened via QR scan / pairing link, reveal immediately without replaying the 5.2s splash
+  if (openedViaLink) {
+    const introOverlay = document.getElementById('introSplash');
+    const appShell = document.querySelector('.app-shell');
+    introOverlay?.classList.add('is-hidden');
+    appShell?.classList.add('is-revealed');
+  } else {
+    playIntroSplash();
+  }
 
   state.roomCode = initialRoom;
   updateRoomDisplay(initialRoom);

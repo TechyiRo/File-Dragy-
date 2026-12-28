@@ -1,5 +1,5 @@
 /* FileDragy Service Worker — Network-first shell caching, never caches signaling or API */
-const CACHE_NAME = 'filedragy-shell-v3';
+const CACHE_NAME = 'filedragy-shell-v4';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

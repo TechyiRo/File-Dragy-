@@ -77,6 +77,7 @@ export class P2PFileTransfer {
     this.role = null;
     this.pendingIceCandidates = [];
     this.candidateStats = { host: 0, srflx: 0, relay: 0 };
+    this.remoteCandidateCount = 0;
     this.remoteDescriptionSet = false;
     this.retryCount = 0;
     this.iceServers = DEFAULT_ICE_SERVERS;
@@ -125,7 +126,7 @@ export class P2PFileTransfer {
 
   formatCandidateStats() {
     const s = this.candidateStats || { host: 0, srflx: 0, relay: 0 };
-    return `host:${s.host} srflx:${s.srflx} relay:${s.relay}`;
+    return `local host:${s.host} srflx:${s.srflx} relay:${s.relay} · remote:${this.remoteCandidateCount || 0}`;
   }
 
   /**
@@ -133,6 +134,7 @@ export class P2PFileTransfer {
    */
   async startConnection(role) {
     this.resetPeerConnection();
+    this.signaling.resetIceState?.();
     this.role = role;
     this.onStateChange?.('pairing');
 
@@ -234,7 +236,11 @@ export class P2PFileTransfer {
 
   async handleOffer(sdp) {
     if (!this.pc || this.pc.signalingState !== 'stable') {
+      const queued = [...this.pendingIceCandidates];
       await this.startConnection('responder');
+      if (queued.length > 0) {
+        this.pendingIceCandidates.unshift(...queued);
+      }
     }
     await this.pc.setRemoteDescription(new RTCSessionDescription(sdp));
     this.remoteDescriptionSet = true;
@@ -253,7 +259,7 @@ export class P2PFileTransfer {
   }
 
   async handleAnswer(sdp) {
-    if (!this.pc) return;
+    if (!this.pc || this.pc.signalingState !== 'have-local-offer') return;
     await this.pc.setRemoteDescription(new RTCSessionDescription(sdp));
     this.remoteDescriptionSet = true;
     await this.flushPendingIce();
@@ -262,6 +268,10 @@ export class P2PFileTransfer {
 
   async handleIceCandidate(candidate) {
     if (!candidate) return;
+    this.remoteCandidateCount += 1;
+    if (this.pc && this.pc.iceConnectionState === 'checking' && (this.remoteCandidateCount <= 6 || this.remoteCandidateCount % 4 === 0)) {
+      this.onPairingStage?.(`Testing direct P2P path (${this.formatCandidateStats()})…`);
+    }
     if (!this.pc || !this.remoteDescriptionSet) {
       this.pendingIceCandidates.push(candidate);
       return;
@@ -954,6 +964,7 @@ export class P2PFileTransfer {
     this.abortAllTransfers('Session reset');
     this.pendingIceCandidates = [];
     this.candidateStats = { host: 0, srflx: 0, relay: 0 };
+    this.remoteCandidateCount = 0;
     this.remoteDescriptionSet = false;
 
     if (this.dc) {

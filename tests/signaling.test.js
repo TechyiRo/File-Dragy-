@@ -345,10 +345,17 @@ async function runTests() {
 
     const sPollA = await invokeSignal('GET', '/api/signal?room=VCL999&clientId=web-a');
     assert.strictEqual(sPollA.payload.ok, true);
+    assert.strictEqual(sPollA.payload.inRoom, true);
     assert.strictEqual(sPollA.payload.role, 'initiator');
     assert.strictEqual(sPollA.payload.peers, 2);
     assert.strictEqual(sPollA.payload.peerId, 'and-b');
     assert.strictEqual(sPollA.payload.peerDevice, 'Android App');
+
+    // Unknown clientId reports inRoom === false and does not leak peer metadata
+    const sPollGhost = await invokeSignal('GET', '/api/signal?room=VCL999&clientId=ghost-x');
+    assert.strictEqual(sPollGhost.payload.ok, true);
+    assert.strictEqual(sPollGhost.payload.inRoom, false);
+    assert.strictEqual(sPollGhost.payload.peerId, '');
 
     // Offer + cumulative ICE state from Web -> Android
     const sOffer = await invokeSignal('POST', '/api/signal', { type: 'offer', room: 'VCL999', clientId: 'web-a', deviceName: 'Windows PC', sdp: { type: 'offer', sdp: 'v=0-vercel' } });
@@ -358,6 +365,7 @@ async function runTests() {
 
     const sPollB = await invokeSignal('GET', '/api/signal?room=VCL999&clientId=and-b');
     assert.strictEqual(sPollB.payload.ok, true);
+    assert.strictEqual(sPollB.payload.inRoom, true);
     assert.strictEqual(sPollB.payload.offer.sdp.sdp, 'v=0-vercel');
     assert.strictEqual(sPollB.payload.offer.nonce, sOffer.payload.nonce);
     assert.strictEqual(sPollB.payload.peerIce.length, 2);
