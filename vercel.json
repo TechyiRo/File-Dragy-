@@ -28,6 +28,6 @@
     }
   ],
   "rewrites": [
-    { "source": "/((?!api/|css/|js/|vendor/|icons/|downloads/|manifest\\.json|sw\\.js).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|css/|js/|vendor/|icons/|downloads/|manifest\\.json|sw\\.js|robots\\.txt|sitemap\\.xml).*)", "destination": "/index.html" }
   ]
 }
