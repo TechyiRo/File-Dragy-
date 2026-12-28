@@ -360,6 +360,7 @@ export class SignalingClient {
                   type: 'offer',
                   sdp: data.offer.sdp,
                   peerDevice: data.offer.peerDevice || data.peerDevice || '',
+                  peerTurnHint: data.peerTurnHint || null,
                 });
               }
 
@@ -372,6 +373,7 @@ export class SignalingClient {
                   type: 'answer',
                   sdp: data.answer.sdp,
                   peerDevice: data.answer.peerDevice || data.peerDevice || '',
+                  peerTurnHint: data.peerTurnHint || null,
                 });
               }
 

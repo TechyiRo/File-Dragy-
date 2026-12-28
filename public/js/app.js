@@ -558,6 +558,10 @@ const signaling = new SignalingClient({
 
       case 'offer': {
         if (msg.peerDevice) state.peerDeviceName = msg.peerDevice;
+        if (msg.peerTurnHint && p2p.addPeerIceServer(msg.peerTurnHint) && p2p.pc && !p2p.isConnected()) {
+          // Recreate PC inside handleOffer so the newly received peerTurnHint is actually included
+          p2p.resetPeerConnection();
+        }
         setConnectionState('pairing');
         await p2p.handleOffer(msg.sdp);
         break;
@@ -565,6 +569,9 @@ const signaling = new SignalingClient({
 
       case 'answer': {
         if (msg.peerDevice) state.peerDeviceName = msg.peerDevice;
+        if (msg.peerTurnHint) {
+          p2p.addPeerIceServer(msg.peerTurnHint);
+        }
         await p2p.handleAnswer(msg.sdp);
         break;
       }
@@ -772,8 +779,7 @@ nearby = new NearbyDiscoveryClient({
     hidePinIncomingModal();
     state.peerDeviceName = peerName || 'Peer Device';
     showToast(`PIN verified! Connecting 1-to-1 with ${state.peerDeviceName}…`, 'success');
-    setConnectionState('pairing');
-    joinRoom(roomCode, false);
+    joinRoom(roomCode, false, 'pairing');
   },
   onBluetoothDevices: renderBluetoothDevices,
   onError: (msg) => showToast(msg, 'error'),
@@ -839,7 +845,7 @@ function updateRoomDisplay(code) {
   renderQrCode();
 }
 
-function joinRoom(rawCode, notify = false) {
+function joinRoom(rawCode, notify = false, initialState = 'waiting') {
   const code = String(rawCode || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(code)) {
     showToast('Room code must be 6 letters/numbers.', 'error');
@@ -849,7 +855,7 @@ function joinRoom(rawCode, notify = false) {
   p2p.resetPeerConnection();
   state.roomCode = code;
   updateRoomDisplay(code);
-  setConnectionState('waiting');
+  setConnectionState(initialState);
 
   signaling.send({
     type: 'join',

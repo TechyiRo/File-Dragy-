@@ -111,11 +111,11 @@ export class P2PFileTransfer {
   }
 
   addPeerIceServer(turnHint) {
-    if (!turnHint || typeof turnHint !== 'object') return;
+    if (!turnHint || typeof turnHint !== 'object') return false;
     const rawUrls = Array.isArray(turnHint.urls)
       ? turnHint.urls
       : (typeof turnHint.urls === 'string' ? [turnHint.urls] : []);
-    if (rawUrls.length === 0 || !turnHint.username || !turnHint.credential) return;
+    if (rawUrls.length === 0 || !turnHint.username || !turnHint.credential) return false;
     const key = rawUrls.join('|') + '|' + turnHint.username;
     const exists = this.extraTurnServers.some((s) => (Array.isArray(s.urls) ? s.urls.join('|') : s.urls) + '|' + s.username === key);
     if (!exists) {
@@ -125,7 +125,9 @@ export class P2PFileTransfer {
         credential: turnHint.credential,
       });
       this.iceServers = [...this.baseIceServers, ...this.extraTurnServers];
+      return true;
     }
+    return false;
   }
 
   ensureIceConfig(apiBaseUrl = '') {
@@ -149,7 +151,8 @@ export class P2PFileTransfer {
 
   formatCandidateStats() {
     const s = this.candidateStats || { host: 0, srflx: 0, relay: 0 };
-    return `local host:${s.host} srflx:${s.srflx} relay:${s.relay} · remote:${this.remoteCandidateCount || 0}`;
+    const turnTag = this.extraTurnServers.length > 0 ? 'on' : 'off';
+    return `local host:${s.host} srflx:${s.srflx} relay:${s.relay} · remote:${this.remoteCandidateCount || 0} · turn:${turnTag}`;
   }
 
   /**
@@ -164,10 +167,14 @@ export class P2PFileTransfer {
 
     await this.ensureIceConfig();
 
-    // Auto-include embedded Android LocalTurnRelay when running inside APK
-    if (typeof window !== 'undefined' && window.AndroidFileDragy && typeof window.AndroidFileDragy.getLocalTurnConfig === 'function') {
+    // Auto-include embedded Android LocalTurnRelay (127.0.0.1 loopback + LAN) when running inside APK
+    if (typeof window !== 'undefined' && window.AndroidFileDragy) {
       try {
-        const raw = window.AndroidFileDragy.getLocalTurnConfig();
+        const raw = typeof window.AndroidFileDragy.getLocalSelfTurnConfig === 'function'
+          ? window.AndroidFileDragy.getLocalSelfTurnConfig()
+          : (typeof window.AndroidFileDragy.getLocalTurnConfig === 'function'
+            ? window.AndroidFileDragy.getLocalTurnConfig()
+            : '');
         if (raw) {
           this.addPeerIceServer(JSON.parse(raw));
         }

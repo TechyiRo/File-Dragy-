@@ -209,6 +209,39 @@ public class LocalTurnRelay {
         return sb.toString();
     }
 
+    /**
+     * Returns JSON iceServer config for the Android WebView itself, prioritizing
+     * 127.0.0.1 loopback so Android cellular fwmark policy routing never blocks
+     * local WebView -> LocalTurnRelay allocations when Mobile Data + Hotspot are both on.
+     */
+    public String getLocalSelfTurnConfigJson() {
+        if (!running || tcpPort <= 0) return "";
+        List<String> urls = new ArrayList<>();
+        urls.add("turn:127.0.0.1:" + tcpPort + "?transport=tcp");
+        if (udpPort > 0) {
+            urls.add("turn:127.0.0.1:" + udpPort);
+        }
+        List<String> ips = getPrivateLanIps();
+        if (!ips.isEmpty()) {
+            String primary = ips.get(0);
+            urls.add("turn:" + primary + ":" + tcpPort + "?transport=tcp");
+            if (udpPort > 0) {
+                urls.add("turn:" + primary + ":" + udpPort);
+            }
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"urls\":[");
+        for (int i = 0; i < urls.size(); i++) {
+            if (i > 0) sb.append(',');
+            sb.append('"').append(escapeJson(urls.get(i))).append('"');
+        }
+        sb.append("],\"username\":\"").append(escapeJson(username))
+          .append("\",\"credential\":\"").append(escapeJson(credential))
+          .append("\"}");
+        return sb.toString();
+    }
+
     private List<String> getPrivateLanIps() {
         List<IpCandidate> found = new ArrayList<>();
         try {

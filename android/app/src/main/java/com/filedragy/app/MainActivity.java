@@ -321,6 +321,11 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public String getLocalSelfTurnConfig() {
+            return localTurnRelay != null ? localTurnRelay.getLocalSelfTurnConfigJson() : "";
+        }
+
+        @JavascriptInterface
         public void saveDeviceName(String name) {
             if (name == null) return;
             String cleaned = name.trim();
