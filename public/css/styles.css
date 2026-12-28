@@ -3398,3 +3398,29 @@ a.btn {
   justify-content: center;
   margin-bottom: 10px;
 }
+
+/* Offline Wi-Fi / Hotspot Direct Connect */
+.offline-toggle-btn {
+  align-self: flex-start;
+  font-size: 0.74rem;
+  padding: 2px 0;
+}
+
+.offline-host-form {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  animation: popIn 0.22s var(--ease-tactile);
+}
+
+.offline-host-input {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 640px) {
+  .offline-host-input {
+    font-size: 16px;
+  }
+}

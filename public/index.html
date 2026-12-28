@@ -463,6 +463,22 @@
               Scan QR Code with Camera
             </button>
 
+            <button id="offlineToggleBtn" type="button" class="text-btn offline-toggle-btn">
+              ⚡ Offline Hotspot / Local Wi-Fi IP
+            </button>
+            <form id="offlineHostForm" class="offline-host-form hidden" autocomplete="off">
+              <input
+                id="offlineHostInput"
+                type="text"
+                class="code-input offline-host-input"
+                placeholder="Laptop IP e.g. 10.128.24.231:3000"
+                aria-label="Laptop local Wi-Fi or Hotspot IP address"
+                spellcheck="false"
+                inputmode="url"
+              />
+              <button type="submit" class="btn btn-neu btn-sm">Go</button>
+            </form>
+
             <button id="disconnectPeerBtn" type="button" class="btn btn-danger-ghost btn-full hidden">
               Leave Room &amp; Disconnect
             </button>
@@ -470,7 +486,7 @@
             <div class="trust-pills">
               <span class="trust-chip"><i class="trust-dot"></i>DTLS</span>
               <span class="trust-chip"><i class="trust-dot"></i>0 KB Cloud</span>
-              <span class="trust-chip"><i class="trust-dot"></i>16 KB Stream</span>
+              <span class="trust-chip"><i class="trust-dot"></i>⚡ Turbo 4 MB Pipe</span>
             </div>
           </div>
         </div>

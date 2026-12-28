@@ -206,7 +206,39 @@ class LocalTurnServer {
     this.udpServer = null;
     this.tcpServer = null;
     this.allocations = new Map(); // clientKey -> allocation
+    this.allocationsByPort = new Map(); // relayPort -> allocation (zero-drop local shortcut)
     this.cleanupTimer = null;
+  }
+
+  /**
+   * Fast-path delivery: if the destination peer is another allocation on this same
+   * local TURN server (e.g., Phone <-> Laptop over Mobile Hotspot), deliver directly
+   * in memory with zero OS UDP drops; otherwise transmit over the UDP relay socket.
+   */
+  forwardToPeer(srcAlloc, payload, peerIp, peerPort) {
+    const isLocalHost = peerIp === this.relayIp || peerIp === '127.0.0.1';
+    if (isLocalHost) {
+      const dstAlloc = this.allocationsByPort.get(peerPort);
+      if (dstAlloc && dstAlloc !== srcAlloc) {
+        const srcIp = this.relayIp;
+        if (dstAlloc.permissions.has(srcIp) || dstAlloc.permissions.has('127.0.0.1')) {
+          const boundChan =
+            dstAlloc.channelsByPeer.get(`${srcIp}:${srcAlloc.relayPort}`) ??
+            dstAlloc.channelsByPeer.get(`127.0.0.1:${srcAlloc.relayPort}`);
+          if (boundChan !== undefined) {
+            dstAlloc.client.send(buildChannelDataFrame(boundChan, payload, dstAlloc.client.isTcp));
+          } else {
+            const ind = buildStunMessage(MSG_DATA_INDICATION, crypto.randomBytes(12), [
+              encodeXorAddress(ATTR_XOR_PEER_ADDRESS, srcIp, srcAlloc.relayPort),
+              encodeAttr(ATTR_DATA, payload),
+            ]);
+            dstAlloc.client.send(ind);
+          }
+          return;
+        }
+      }
+    }
+    srcAlloc.relaySocket.send(payload, peerPort, peerIp, () => {});
   }
 
   log(...args) {
@@ -271,7 +303,8 @@ class LocalTurnServer {
     };
 
     socket.on('data', (chunk) => {
-      recvBuf = Buffer.concat([recvBuf, chunk]);
+      // Zero-copy fast path when previous buffer drained cleanly
+      recvBuf = recvBuf.length === 0 ? chunk : Buffer.concat([recvBuf, chunk]);
       drainBuffer();
     });
 
@@ -310,6 +343,12 @@ class LocalTurnServer {
       this.udpServer.bind(this.requestedPort, '0.0.0.0', () => {
         this.udpServer.removeListener('error', reject);
         this.port = this.udpServer.address().port;
+        try {
+          this.udpServer.setRecvBufferSize(2 * 1024 * 1024);
+          this.udpServer.setSendBufferSize(2 * 1024 * 1024);
+        } catch {
+          // OS may cap UDP buffer size; ignore safely
+        }
         resolve();
       });
     });
@@ -396,7 +435,7 @@ class LocalTurnServer {
       const peer = alloc.channelsByNum.get(channelNumber);
       if (!peer) return;
       const payload = packet.subarray(4, 4 + dataLen);
-      alloc.relaySocket.send(payload, peer.port, peer.ip, () => {});
+      this.forwardToPeer(alloc, payload, peer.ip, peer.port);
       return;
     }
 
@@ -421,7 +460,7 @@ class LocalTurnServer {
       if (!peerAttr || !dataAttr) return;
       const peer = decodeXorAddress(peerAttr.value);
       if (!peer || !alloc.permissions.has(peer.ip)) return;
-      alloc.relaySocket.send(dataAttr.value, peer.port, peer.ip, () => {});
+      this.forwardToPeer(alloc, dataAttr.value, peer.ip, peer.port);
       return;
     }
 
@@ -501,6 +540,12 @@ class LocalTurnServer {
 
     relaySocket.bind(0, '0.0.0.0', () => {
       const relayPort = relaySocket.address().port;
+      try {
+        relaySocket.setRecvBufferSize(2 * 1024 * 1024);
+        relaySocket.setSendBufferSize(2 * 1024 * 1024);
+      } catch {
+        // Ignore OS socket buffer cap
+      }
       const alloc = {
         clientKey: client.key,
         client,
@@ -511,6 +556,8 @@ class LocalTurnServer {
         channelsByNum: new Map(),  // channelNumber -> { ip, port }
         channelsByPeer: new Map(), // "ip:port" -> channelNumber
       };
+
+      this.allocationsByPort.set(relayPort, alloc);
 
       relaySocket.on('message', (data, rinfo) => {
         let peerIp = normalizeIpv4(rinfo.address);
@@ -662,6 +709,7 @@ class LocalTurnServer {
     const alloc = this.allocations.get(clientKey);
     if (!alloc) return;
     this.allocations.delete(clientKey);
+    this.allocationsByPort.delete(alloc.relayPort);
     try {
       alloc.relaySocket.close();
     } catch {

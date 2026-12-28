@@ -89,6 +89,9 @@ const el = {
   switchQrCamBtn: document.getElementById('switchQrCamBtn'),
   torchQrBtn: document.getElementById('torchQrBtn'),
   closeQrScannerBtn: document.getElementById('closeQrScannerBtn'),
+  offlineToggleBtn: document.getElementById('offlineToggleBtn'),
+  offlineHostForm: document.getElementById('offlineHostForm'),
+  offlineHostInput: document.getElementById('offlineHostInput'),
 };
 
 function getClientId() {
@@ -838,6 +841,48 @@ document.querySelectorAll('.apk-spiral-trigger').forEach((btn) => {
     showToast('Downloading FileDragy.apk for Android…', 'success');
     setTimeout(() => btn.classList.remove('is-spiraling'), 850);
   });
+});
+
+// Offline Wi-Fi / Hotspot Direct Connect (Zero Internet Mode)
+try {
+  const savedHost = localStorage.getItem('filedragy_offline_host');
+  if (savedHost && el.offlineHostInput) {
+    el.offlineHostInput.value = savedHost;
+  }
+} catch {
+  // Ignore storage restrictions
+}
+
+el.offlineToggleBtn?.addEventListener('click', () => {
+  el.offlineHostForm?.classList.toggle('hidden');
+  if (!el.offlineHostForm?.classList.contains('hidden')) {
+    el.offlineHostInput?.focus();
+  }
+});
+
+el.offlineHostForm?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const raw = (el.offlineHostInput?.value || '').trim();
+  if (!raw) {
+    showToast('Enter your laptop Wi-Fi IP (e.g. 10.128.24.231:3000)', 'error');
+    return;
+  }
+  const normalized = /^https?:\/\//i.test(raw) ? raw : `http://${raw}`;
+  try {
+    const targetUrl = new URL(normalized);
+    if (!targetUrl.port && targetUrl.protocol === 'http:') {
+      targetUrl.port = '3000';
+    }
+    try {
+      localStorage.setItem('filedragy_offline_host', targetUrl.host);
+    } catch {
+      // Ignore
+    }
+    showToast(`Switching to offline server ${targetUrl.host}…`, 'info');
+    window.location.href = targetUrl.origin;
+  } catch {
+    showToast('Invalid IP address format. Example: 10.128.24.231:3000', 'error');
+  }
 });
 
 // Register Service Worker for offline shell support

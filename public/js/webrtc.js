@@ -1,18 +1,31 @@
 import { createTransferId } from './utils.js';
 
-export const CHUNK_SIZE = 16 * 1024; // 16 KB binary chunks
-const HIGH_WATER_MARK = 512 * 1024;  // Pause reading when send buffer >= 512 KB
-const LOW_WATER_MARK = 128 * 1024;   // Resume when send buffer drains <= 128 KB
-const PROGRESS_EMIT_INTERVAL_MS = 80;
+export const CHUNK_SIZE = 16 * 1024;           // 16 KB binary wire chunks
+const READ_BLOCK_SIZE = 1024 * 1024;           // 1 MB double-buffered disk read-ahead
+const DEFAULT_HIGH_WATER_MARK = 4 * 1024 * 1024; // 4 MB aggressive SCTP pipeline
+const DEFAULT_LOW_WATER_MARK = 1024 * 1024;      // 1 MB resume threshold
+const MIN_HIGH_WATER_MARK = 256 * 1024;          // Adaptive floor for older browsers
+const ANDROID_BATCH_BYTES = 512 * 1024;          // 512 KB batched Android JNI writes (32x fewer bridge calls)
+const PROGRESS_EMIT_INTERVAL_MS = 100;
 
-function arrayBufferToBase64(buffer) {
-  const bytes = new Uint8Array(buffer);
+function uint8ToBase64(bytes) {
   let binary = '';
   const step = 0x8000;
   for (let i = 0; i < bytes.length; i += step) {
     binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
   }
   return btoa(binary);
+}
+
+function mergeArrayBuffers(buffers, totalBytes) {
+  const merged = new Uint8Array(totalBytes);
+  let pos = 0;
+  for (let i = 0; i < buffers.length; i++) {
+    const view = new Uint8Array(buffers[i]);
+    merged.set(view, pos);
+    pos += view.byteLength;
+  }
+  return merged;
 }
 
 function hasAndroidNativeSaver() {
@@ -65,6 +78,8 @@ export class P2PFileTransfer {
     this.retryCount = 0;
     this.iceServers = DEFAULT_ICE_SERVERS;
     this.iceConfigPromise = null;
+    this.highWaterMark = DEFAULT_HIGH_WATER_MARK;
+    this.lowWaterMark = DEFAULT_LOW_WATER_MARK;
 
     // Outgoing queue (sequential streaming so binary chunks never interleave)
     this.sendQueue = [];
@@ -253,8 +268,10 @@ export class P2PFileTransfer {
 
   setupDataChannel(dc) {
     this.dc = dc;
+    this.highWaterMark = DEFAULT_HIGH_WATER_MARK;
+    this.lowWaterMark = DEFAULT_LOW_WATER_MARK;
     dc.binaryType = 'arraybuffer';
-    dc.bufferedAmountLowThreshold = LOW_WATER_MARK;
+    dc.bufferedAmountLowThreshold = this.lowWaterMark;
 
     dc.onopen = () => {
       this.onStateChange?.('connected');
@@ -385,40 +402,71 @@ export class P2PFileTransfer {
       let lastEmitBytes = 0;
       let smoothedSpeed = 0;
 
+      // Double-buffered 1 MB read-ahead: start reading block 0 immediately
+      let nextBlockOffset = 0;
+      let nextBlockPromise = file.size > 0
+        ? file.slice(0, Math.min(READ_BLOCK_SIZE, file.size)).arrayBuffer()
+        : null;
+
       while (offset < file.size) {
         if (item.cancelled || !this.isConnected()) {
           break;
         }
 
-        // Backpressure control: wait until SCTP send buffer drains below threshold
-        if (this.dc.bufferedAmount >= HIGH_WATER_MARK) {
-          await this.waitForBufferDrain(item);
+        const blockBuffer = await nextBlockPromise;
+        nextBlockOffset += blockBuffer.byteLength;
+
+        // Pre-fetch next 1 MB block from disk in parallel while streaming current block!
+        nextBlockPromise = nextBlockOffset < file.size
+          ? file.slice(nextBlockOffset, Math.min(nextBlockOffset + READ_BLOCK_SIZE, file.size)).arrayBuffer()
+          : null;
+
+        let pos = 0;
+        const blockLen = blockBuffer.byteLength;
+
+        while (pos < blockLen) {
           if (item.cancelled || !this.isConnected()) {
             break;
           }
-        }
 
-        const slice = file.slice(offset, offset + CHUNK_SIZE);
-        const chunkBuffer = await slice.arrayBuffer();
+          if (this.dc.bufferedAmount >= this.highWaterMark) {
+            await this.waitForBufferDrain(item);
+            if (item.cancelled || !this.isConnected()) {
+              break;
+            }
+          }
 
-        if (item.cancelled || !this.isConnected()) {
-          break;
-        }
+          const end = Math.min(pos + CHUNK_SIZE, blockLen);
+          const chunkView = new Uint8Array(blockBuffer, pos, end - pos);
 
-        this.dc.send(chunkBuffer);
-        offset += chunkBuffer.byteLength;
-        item.transferred = offset;
-        item.progress = file.size > 0 ? Math.min(100, (offset / file.size) * 100) : 100;
+          try {
+            this.dc.send(chunkView);
+          } catch {
+            // Adaptive backpressure: if browser SCTP send queue capped lower, tighten window & retry chunk
+            this.highWaterMark = Math.max(MIN_HIGH_WATER_MARK, Math.floor(this.highWaterMark / 2));
+            this.lowWaterMark = Math.max(64 * 1024, Math.floor(this.highWaterMark / 4));
+            if (this.dc) {
+              this.dc.bufferedAmountLowThreshold = this.lowWaterMark;
+            }
+            await this.waitForBufferDrain(item);
+            continue;
+          }
 
-        const now = performance.now();
-        const elapsed = (now - lastEmitTime) / 1000;
-        if (elapsed >= PROGRESS_EMIT_INTERVAL_MS / 1000 || offset >= file.size) {
-          const instantSpeed = elapsed > 0 ? (offset - lastEmitBytes) / elapsed : 0;
-          smoothedSpeed = smoothedSpeed === 0 ? instantSpeed : smoothedSpeed * 0.7 + instantSpeed * 0.3;
-          item.speed = smoothedSpeed;
-          lastEmitTime = now;
-          lastEmitBytes = offset;
-          this.emitTransfer(item);
+          pos = end;
+          offset += chunkView.byteLength;
+          item.transferred = offset;
+          item.progress = file.size > 0 ? Math.min(100, (offset / file.size) * 100) : 100;
+
+          const now = performance.now();
+          const elapsed = (now - lastEmitTime) / 1000;
+          if (elapsed >= PROGRESS_EMIT_INTERVAL_MS / 1000 || offset >= file.size) {
+            const instantSpeed = elapsed > 0 ? (offset - lastEmitBytes) / elapsed : 0;
+            smoothedSpeed = smoothedSpeed === 0 ? instantSpeed : smoothedSpeed * 0.65 + instantSpeed * 0.35;
+            item.speed = smoothedSpeed;
+            lastEmitTime = now;
+            lastEmitBytes = offset;
+            this.emitTransfer(item);
+          }
         }
       }
 
@@ -459,7 +507,8 @@ export class P2PFileTransfer {
   waitForBufferDrain(item) {
     return new Promise((resolve) => {
       const dc = this.dc;
-      if (!dc || dc.readyState !== 'open' || dc.bufferedAmount <= LOW_WATER_MARK || item.cancelled) {
+      const lowMark = this.lowWaterMark;
+      if (!dc || dc.readyState !== 'open' || dc.bufferedAmount <= lowMark || item.cancelled) {
         resolve();
         return;
       }
@@ -475,7 +524,7 @@ export class P2PFileTransfer {
       };
 
       const onLow = () => {
-        if (dc.bufferedAmount <= LOW_WATER_MARK || item.cancelled) {
+        if (dc.bufferedAmount <= lowMark || item.cancelled) {
           done();
         }
       };
@@ -483,12 +532,12 @@ export class P2PFileTransfer {
       dc.addEventListener('bufferedamountlow', onLow);
       dc.addEventListener('close', done);
 
-      // Safety guard in case bufferedamountlow is missed or transfer is cancelled
+      // Fast 15ms safety guard so high-speed links never idle waiting on missed events
       const guardInterval = setInterval(() => {
-        if (item.cancelled || !dc || dc.readyState !== 'open' || dc.bufferedAmount <= LOW_WATER_MARK) {
+        if (item.cancelled || !dc || dc.readyState !== 'open' || dc.bufferedAmount <= lowMark) {
           done();
         }
-      }, 40);
+      }, 15);
     });
   }
 
@@ -612,6 +661,8 @@ export class P2PFileTransfer {
     incoming.lastEmitTime = performance.now();
     incoming.lastEmitBytes = 0;
     incoming.useNativeAndroid = false;
+    incoming.androidBatch = [];
+    incoming.androidBatchBytes = 0;
 
     if (hasAndroidNativeSaver()) {
       try {
@@ -628,13 +679,25 @@ export class P2PFileTransfer {
     this.sendControl({ type: 'file-ack', id: transferId, accepted: true });
   }
 
+  flushAndroidBatch(rx) {
+    if (!rx || !rx.useNativeAndroid || !rx.androidBatch || rx.androidBatchBytes <= 0) return;
+    const merged = mergeArrayBuffers(rx.androidBatch, rx.androidBatchBytes);
+    rx.androidBatch.length = 0;
+    rx.androidBatchBytes = 0;
+    window.AndroidFileDragy.appendChunk(rx.id, uint8ToBase64(merged));
+  }
+
   handleBinaryChunk(arrayBuffer) {
     const rx = this.activeReceive;
     if (!rx || rx.status !== 'active') return;
 
     if (rx.useNativeAndroid && hasAndroidNativeSaver()) {
-      // Stream 16 KB chunk straight to Android Downloads via MediaStore (zero RAM bloat for huge videos!)
-      window.AndroidFileDragy.appendChunk(rx.id, arrayBufferToBase64(arrayBuffer));
+      // Batch incoming 16 KB chunks into 512 KB native writes (32x fewer JNI calls!)
+      rx.androidBatch.push(arrayBuffer);
+      rx.androidBatchBytes += arrayBuffer.byteLength;
+      if (rx.androidBatchBytes >= ANDROID_BATCH_BYTES) {
+        this.flushAndroidBatch(rx);
+      }
       // Keep lightweight preview chunks only for small images (<= 6 MB) for floating Edge preview reveal
       if (rx.mimeType.startsWith('image/') && rx.fileSize <= 6 * 1024 * 1024 && Array.isArray(rx.chunks)) {
         rx.chunks.push(arrayBuffer);
@@ -672,6 +735,7 @@ export class P2PFileTransfer {
 
     if (rx.useNativeAndroid && hasAndroidNativeSaver()) {
       try {
+        this.flushAndroidBatch(rx);
         window.AndroidFileDragy.finishSave(rx.id);
       } catch {
         // Ignore native finalize errors
@@ -746,6 +810,11 @@ export class P2PFileTransfer {
 
   cleanupReceiveBuffers(rx) {
     if (!rx) return;
+    if (Array.isArray(rx.androidBatch)) {
+      rx.androidBatch.length = 0;
+    }
+    rx.androidBatch = null;
+    rx.androidBatchBytes = 0;
     if (rx.useNativeAndroid && rx.status !== 'completed' && hasAndroidNativeSaver()) {
       try {
         window.AndroidFileDragy.abortSave(rx.id);
