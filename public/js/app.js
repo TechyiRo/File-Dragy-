@@ -801,20 +801,14 @@ async function init() {
 
   const runtimeConfig = await loadRuntimeConfig();
   if (runtimeConfig) {
+    if (runtimeConfig.signalingPath) {
+      signaling.setSocketPath(runtimeConfig.signalingPath);
+    }
     if (runtimeConfig.signalingUrl) {
       signaling.setBaseUrl(runtimeConfig.signalingUrl);
     }
     if (Array.isArray(runtimeConfig.iceServers) && runtimeConfig.iceServers.length > 0) {
       p2p.setIceServers(runtimeConfig.iceServers);
-    }
-
-    // Deployed on Vercel without SIGNALING_URL configured yet
-    if (runtimeConfig.platform === 'vercel' && !runtimeConfig.signalingUrl) {
-      setConnectionState('disconnected');
-      el.dropZoneTitle.textContent = 'Signaling server not configured';
-      el.dropZoneSubtitle.textContent = 'Set SIGNALING_URL in Vercel Project Settings → Environment Variables to connect your WebSocket signaling server.';
-      showToast('Set SIGNALING_URL in Vercel Environment Variables to enable P2P pairing.', 'error');
-      return;
     }
   }
 

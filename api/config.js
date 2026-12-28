@@ -2,8 +2,8 @@
 
 /**
  * Vercel Serverless Function: GET /api/config
- * Exposes the runtime SIGNALING_URL and WebRTC ICE servers configured
- * in Vercel Project Environment Variables without needing code edits.
+ * Uses native Vercel Fluid Compute WebSocket signaling at /api/ws by default,
+ * or an optional external SIGNALING_URL if configured in Environment Variables.
  */
 module.exports = function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -27,6 +27,7 @@ module.exports = function handler(req, res) {
   res.status(200).json({
     platform: 'vercel',
     signalingUrl: rawSignalingUrl,
+    signalingPath: '/api/ws',
     iceServers,
   });
 };

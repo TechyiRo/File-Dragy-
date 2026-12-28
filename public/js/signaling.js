@@ -12,6 +12,7 @@ export class SignalingClient {
 
     this.ws = null;
     this.baseUrl = '';
+    this.socketPath = '/ws';
     this.shouldReconnect = true;
     this.reconnectAttempts = 0;
     this.reconnectTimer = null;
@@ -19,11 +20,19 @@ export class SignalingClient {
   }
 
   /**
-   * Configures a remote signaling server URL (e.g. when frontend is hosted on Vercel
-   * and WebSocket signaling runs on Render / Railway / Fly.io).
+   * Configures a remote signaling server URL (e.g. Render / Railway / Fly.io).
    */
   setBaseUrl(rawUrl) {
     this.baseUrl = typeof rawUrl === 'string' ? rawUrl.trim().replace(/\/+$/, '') : '';
+  }
+
+  /**
+   * Configures the WebSocket endpoint path ('/ws' locally, '/api/ws' on Vercel Fluid Compute).
+   */
+  setSocketPath(path) {
+    if (typeof path === 'string' && path.startsWith('/')) {
+      this.socketPath = path;
+    }
   }
 
   getSocketUrl() {
@@ -39,7 +48,7 @@ export class SignalingClient {
       return wsBase.endsWith('/ws') ? wsBase : `${wsBase}/ws`;
     }
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${protocol}//${window.location.host}/ws`;
+    return `${protocol}//${window.location.host}${this.socketPath}`;
   }
 
   connect() {
