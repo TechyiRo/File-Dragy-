@@ -1,7 +1,9 @@
 /**
- * Lightweight WebSocket signaling client.
- * Handles room join/leave, SDP offers/answers, ICE candidates,
- * and automatic reconnection with exponential backoff.
+ * Dual-mode WebRTC signaling client:
+ * - 'ws' mode: native WebSocket (/ws) for local Node.js server & external WS backends
+ * - 'http' mode: shared Vercel Runtime Cache signaling (/api/signal) with ordered FIFO
+ *   POST delivery + ICE batching + adaptive polling so peers on different Vercel
+ *   Fluid Compute instances always discover each other and never drop to Disconnected.
  */
 export class SignalingClient {
   constructor({ onMessage, onOpen, onClose, onReplaced }) {
@@ -10,6 +12,7 @@ export class SignalingClient {
     this.onClose = onClose;
     this.onReplaced = onReplaced;
 
+    this.mode = 'ws'; // 'ws' | 'http'
     this.ws = null;
     this.baseUrl = '';
     this.socketPath = '/ws';
@@ -17,22 +20,37 @@ export class SignalingClient {
     this.reconnectAttempts = 0;
     this.reconnectTimer = null;
     this.pendingQueue = [];
+
+    // HTTP signaling mode state
+    this.httpActive = false;
+    this.httpRoom = '';
+    this.httpClientId = '';
+    this.httpSeq = 0;
+    this.httpPollTimer = null;
+    this.httpP2pConnected = false;
+    this.httpSendChain = Promise.resolve();
+    this.iceBatchBuffer = [];
+    this.iceBatchTimer = null;
   }
 
-  /**
-   * Configures a remote signaling server URL (e.g. Render / Railway / Fly.io).
-   */
+  setMode(mode) {
+    if (mode === 'http' || mode === 'ws') {
+      this.mode = mode;
+    }
+  }
+
   setBaseUrl(rawUrl) {
     this.baseUrl = typeof rawUrl === 'string' ? rawUrl.trim().replace(/\/+$/, '') : '';
   }
 
-  /**
-   * Configures the WebSocket endpoint path ('/ws' locally, '/api/ws' on Vercel Fluid Compute).
-   */
   setSocketPath(path) {
     if (typeof path === 'string' && path.startsWith('/')) {
       this.socketPath = path;
     }
+  }
+
+  setP2pConnected(connected) {
+    this.httpP2pConnected = Boolean(connected);
   }
 
   getSocketUrl() {
@@ -51,8 +69,21 @@ export class SignalingClient {
     return `${protocol}//${window.location.host}${this.socketPath}`;
   }
 
+  getHttpEndpoint() {
+    const path = this.socketPath.startsWith('/api/') ? this.socketPath : '/api/signal';
+    return this.baseUrl ? `${this.baseUrl}${path}` : path;
+  }
+
   connect() {
     this.shouldReconnect = true;
+
+    if (this.mode === 'http') {
+      if (this.httpActive) return;
+      this.httpActive = true;
+      this.onOpen?.();
+      return;
+    }
+
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
       return;
     }
@@ -79,8 +110,6 @@ export class SignalingClient {
     });
 
     ws.addEventListener('close', (event) => {
-      // Code 4001: server intentionally replaced this tab with a newer tab on the same device.
-      // Stop auto-reconnecting immediately so two tabs on the same phone never ping-pong!
       if (event.code === 4001) {
         this.shouldReconnect = false;
         clearTimeout(this.reconnectTimer);
@@ -102,11 +131,15 @@ export class SignalingClient {
   }
 
   send(payload) {
+    if (this.mode === 'http') {
+      this.sendHttp(payload);
+      return;
+    }
+
     const serialized = JSON.stringify(payload);
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(serialized);
     } else {
-      // Keep only the latest join message if disconnected
       if (payload.type === 'join') {
         this.pendingQueue = this.pendingQueue.filter((item) => {
           try {
@@ -120,10 +153,129 @@ export class SignalingClient {
     }
   }
 
+  sendHttp(payload) {
+    if (!payload || typeof payload.type !== 'string') return;
+
+    if (payload.type === 'join') {
+      const nextRoom = String(payload.room || '').trim().toUpperCase();
+      const nextClient = String(payload.clientId || '').trim();
+      if (nextRoom !== this.httpRoom) {
+        this.httpSeq = 0;
+      }
+      this.httpRoom = nextRoom;
+      if (nextClient) this.httpClientId = nextClient;
+    }
+
+    // Batch rapid trickle ICE candidates over 60ms into one ordered POST
+    if (payload.type === 'ice-candidate' && payload.candidate) {
+      this.iceBatchBuffer.push(payload.candidate);
+      if (!this.iceBatchTimer) {
+        this.iceBatchTimer = setTimeout(() => {
+          this.iceBatchTimer = null;
+          const batch = this.iceBatchBuffer.splice(0, this.iceBatchBuffer.length);
+          if (batch.length > 0 && this.httpRoom && this.httpClientId) {
+            this.enqueueHttpPost({
+              type: 'ice-batch',
+              room: this.httpRoom,
+              clientId: this.httpClientId,
+              candidates: batch,
+            });
+          }
+        }, 60);
+      }
+      return;
+    }
+
+    const body = {
+      ...payload,
+      room: payload.room || this.httpRoom,
+      clientId: payload.clientId || this.httpClientId,
+    };
+
+    this.enqueueHttpPost(body, payload.type === 'join');
+  }
+
+  enqueueHttpPost(body, startPollingAfter = false) {
+    this.httpSendChain = this.httpSendChain
+      .then(async () => {
+        if (!this.httpActive && body.type !== 'leave') return;
+        const res = await fetch(this.getHttpEndpoint(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (data && typeof data.type === 'string') {
+          this.onMessage?.(data);
+        }
+        if (startPollingAfter && this.httpActive) {
+          this.startHttpPolling();
+        }
+      })
+      .catch(() => {
+        // Retry automatically on next poll / action
+      });
+  }
+
+  startHttpPolling() {
+    clearTimeout(this.httpPollTimer);
+    if (!this.httpActive || !this.httpRoom || !this.httpClientId) return;
+
+    const pollOnce = async () => {
+      if (!this.httpActive || !this.httpRoom || !this.httpClientId) return;
+      try {
+        const url = `${this.getHttpEndpoint()}?room=${encodeURIComponent(this.httpRoom)}&clientId=${encodeURIComponent(this.httpClientId)}&since=${this.httpSeq}`;
+        const res = await fetch(url, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data.seq === 'number' && data.seq > this.httpSeq) {
+            this.httpSeq = data.seq;
+          }
+          if (Array.isArray(data.messages)) {
+            for (const msg of data.messages) {
+              this.onMessage?.(msg);
+            }
+          }
+        }
+      } catch {
+        // Keep polling gracefully across brief mobile network blips
+      }
+
+      if (this.httpActive) {
+        // Fast 650ms polling during pairing; slow 8s heartbeat once P2P DataChannel is open
+        const nextDelay = this.httpP2pConnected ? 8000 : 650;
+        this.httpPollTimer = setTimeout(pollOnce, nextDelay);
+      }
+    };
+
+    this.httpPollTimer = setTimeout(pollOnce, 450);
+  }
+
   disconnect() {
     this.shouldReconnect = false;
     clearTimeout(this.reconnectTimer);
+    clearTimeout(this.httpPollTimer);
+    clearTimeout(this.iceBatchTimer);
+    this.iceBatchBuffer = [];
     this.pendingQueue = [];
+
+    if (this.mode === 'http') {
+      if (this.httpActive && this.httpRoom && this.httpClientId) {
+        const leaveBody = JSON.stringify({
+          type: 'leave',
+          room: this.httpRoom,
+          clientId: this.httpClientId,
+        });
+        if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+          navigator.sendBeacon(this.getHttpEndpoint(), new Blob([leaveBody], { type: 'application/json' }));
+        }
+      }
+      this.httpActive = false;
+      return;
+    }
+
     if (this.ws) {
       this.ws.close();
       this.ws = null;

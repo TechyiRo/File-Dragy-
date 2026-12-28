@@ -146,9 +146,15 @@ export class P2PFileTransfer {
         if (!this.isConnected()) {
           this.onStateChange?.('pairing');
         }
-      } else if (state === 'failed' || state === 'closed') {
+      } else if (state === 'failed') {
+        // Give initiator one automatic ICE retry before showing Disconnected
+        if (this.role === 'initiator' && this.retryCount < 1) {
+          return;
+        }
         this.abortAllTransfers('Connection lost');
         this.onStateChange?.('disconnected');
+      } else if (state === 'closed') {
+        this.abortAllTransfers('Connection lost');
       }
     };
 
@@ -162,13 +168,15 @@ export class P2PFileTransfer {
       } else if (iceState === 'failed') {
         if (this.role === 'initiator' && this.retryCount < 1) {
           this.retryCount += 1;
+          this.onStateChange?.('pairing');
           setTimeout(() => {
             if (!this.isConnected() && this.role === 'initiator') {
               this.startConnection('initiator').catch(() => {});
             }
           }, 1200);
         } else {
-          this.onError?.('WebRTC ICE connection failed. Ensure both devices are on the same Wi-Fi and Windows Firewall allows browser UDP.');
+          this.onStateChange?.('disconnected');
+          this.onError?.('Direct P2P blocked by Mobile Hotspot / 4G NAT. Connect both devices to the same Wi-Fi, add TURN keys in Vercel, or scan your laptop local Wi-Fi QR.');
         }
       }
     };

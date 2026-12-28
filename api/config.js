@@ -2,8 +2,9 @@
 
 /**
  * Vercel Serverless Function: GET /api/config
- * Uses native Vercel Fluid Compute WebSocket signaling at /api/ws by default,
- * or an optional external SIGNALING_URL if configured in Environment Variables.
+ * Uses Vercel Runtime Cache shared HTTP signaling (/api/signal) by default so
+ * peers landing on different Fluid Compute instances ALWAYS see each other and pair.
+ * If SIGNALING_URL is set, switches automatically to external WebSocket signaling.
  */
 module.exports = function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -28,8 +29,9 @@ module.exports = function handler(req, res) {
 
   res.status(200).json({
     platform: 'vercel',
+    signalingMode: rawSignalingUrl ? 'ws' : 'http',
     signalingUrl: rawSignalingUrl,
-    signalingPath: '/api/ws',
+    signalingPath: rawSignalingUrl ? '/ws' : '/api/signal',
     iceServers,
   });
 };

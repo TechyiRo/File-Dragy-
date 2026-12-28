@@ -513,6 +513,7 @@ const p2p = new P2PFileTransfer({
   getAutoAccept: () => el.autoAcceptToggle.checked,
   onStateChange: (nextState) => {
     setConnectionState(nextState);
+    signaling.setP2pConnected(nextState === 'connected');
     if (nextState === 'connected') {
       showToast(`Connected P2P to ${state.peerDeviceName}!`, 'success');
       edgeController?.onPeerConnected(state.peerDeviceName, p2p.role === 'initiator');
@@ -1162,6 +1163,9 @@ async function init() {
 
   const runtimeConfig = await loadRuntimeConfig();
   if (runtimeConfig) {
+    if (runtimeConfig.signalingMode) {
+      signaling.setMode(runtimeConfig.signalingMode);
+    }
     if (runtimeConfig.signalingPath) {
       signaling.setSocketPath(runtimeConfig.signalingPath);
     }

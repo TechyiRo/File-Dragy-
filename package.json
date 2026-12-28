@@ -23,6 +23,7 @@
     "node": "24.x"
   },
   "dependencies": {
+    "@vercel/functions": "^4.0.8",
     "express": "^4.21.2",
     "jsqr": "^1.4.0",
     "qrcode-generator": "^1.4.4",

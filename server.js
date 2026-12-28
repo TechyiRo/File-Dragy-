@@ -301,7 +301,9 @@ function createAppServer({ quiet = false, turnServer = null } = {}) {
   app.get('/api/config', (req, res) => {
     res.json({
       platform: 'node',
+      signalingMode: 'ws',
       signalingUrl: '',
+      signalingPath: '/ws',
       iceServers: buildIceServers(req),
     });
   });
