@@ -463,6 +463,18 @@ function triggerDropBurst() {
   setTimeout(() => el.dropZone.classList.remove('is-dropped'), 760);
 }
 
+function getAndroidLocalTurnHint() {
+  try {
+    if (typeof window !== 'undefined' && window.AndroidFileDragy && typeof window.AndroidFileDragy.getLocalTurnConfig === 'function') {
+      const raw = window.AndroidFileDragy.getLocalTurnConfig();
+      if (raw) return JSON.parse(raw);
+    }
+  } catch {
+    // Ignore parse error
+  }
+  return null;
+}
+
 // Initialize Signaling & WebRTC Engine
 const signaling = new SignalingClient({
   onOpen: () => {
@@ -472,6 +484,7 @@ const signaling = new SignalingClient({
         room: state.roomCode,
         clientId: state.clientId,
         deviceName: state.deviceName,
+        turnHint: getAndroidLocalTurnHint(),
         reattach: p2p.isConnected(),
       });
     }
@@ -504,6 +517,9 @@ const signaling = new SignalingClient({
       case 'room-joined': {
         state.roomCode = msg.room;
         updateRoomDisplay(msg.room);
+        if (msg.peerTurnHint) {
+          p2p.addPeerIceServer(msg.peerTurnHint);
+        }
         if (msg.peers === 2) {
           state.peerDeviceName = msg.peerDevice || 'Peer Device';
           if (!p2p.isConnected()) {
@@ -518,6 +534,9 @@ const signaling = new SignalingClient({
 
       case 'peer-joined': {
         state.peerDeviceName = msg.peerDevice || 'Peer Device';
+        if (msg.peerTurnHint) {
+          p2p.addPeerIceServer(msg.peerTurnHint);
+        }
         showToast(`${state.peerDeviceName} joined room ${msg.room}. Pairing…`, 'info');
         setConnectionState('pairing');
         await p2p.startConnection('initiator');
@@ -822,6 +841,7 @@ function joinRoom(rawCode, notify = false) {
     room: code,
     clientId: state.clientId,
     deviceName: state.deviceName,
+    turnHint: getAndroidLocalTurnHint(),
   });
 
   if (notify) {

@@ -80,7 +80,10 @@ export class P2PFileTransfer {
     this.remoteCandidateCount = 0;
     this.remoteDescriptionSet = false;
     this.retryCount = 0;
-    this.iceServers = DEFAULT_ICE_SERVERS;
+    this.fatalIceFailed = false;
+    this.baseIceServers = DEFAULT_ICE_SERVERS;
+    this.extraTurnServers = [];
+    this.iceServers = [...DEFAULT_ICE_SERVERS];
     this.iceConfigPromise = null;
     this.highWaterMark = DEFAULT_HIGH_WATER_MARK;
     this.lowWaterMark = DEFAULT_LOW_WATER_MARK;
@@ -101,8 +104,27 @@ export class P2PFileTransfer {
 
   setIceServers(servers) {
     if (Array.isArray(servers) && servers.length > 0) {
-      this.iceServers = servers;
+      this.baseIceServers = servers;
+      this.iceServers = [...this.baseIceServers, ...this.extraTurnServers];
       this.iceConfigPromise = Promise.resolve();
+    }
+  }
+
+  addPeerIceServer(turnHint) {
+    if (!turnHint || typeof turnHint !== 'object') return;
+    const rawUrls = Array.isArray(turnHint.urls)
+      ? turnHint.urls
+      : (typeof turnHint.urls === 'string' ? [turnHint.urls] : []);
+    if (rawUrls.length === 0 || !turnHint.username || !turnHint.credential) return;
+    const key = rawUrls.join('|') + '|' + turnHint.username;
+    const exists = this.extraTurnServers.some((s) => (Array.isArray(s.urls) ? s.urls.join('|') : s.urls) + '|' + s.username === key);
+    if (!exists) {
+      this.extraTurnServers.push({
+        urls: rawUrls,
+        username: turnHint.username,
+        credential: turnHint.credential,
+      });
+      this.iceServers = [...this.baseIceServers, ...this.extraTurnServers];
     }
   }
 
@@ -114,7 +136,8 @@ export class P2PFileTransfer {
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data && Array.isArray(data.iceServers) && data.iceServers.length > 0) {
-            this.iceServers = data.iceServers;
+            this.baseIceServers = data.iceServers;
+            this.iceServers = [...this.baseIceServers, ...this.extraTurnServers];
           }
         })
         .catch(() => {
@@ -135,10 +158,23 @@ export class P2PFileTransfer {
   async startConnection(role) {
     this.resetPeerConnection();
     this.signaling.resetIceState?.();
+    this.fatalIceFailed = false;
     this.role = role;
     this.onStateChange?.('pairing');
 
     await this.ensureIceConfig();
+
+    // Auto-include embedded Android LocalTurnRelay when running inside APK
+    if (typeof window !== 'undefined' && window.AndroidFileDragy && typeof window.AndroidFileDragy.getLocalTurnConfig === 'function') {
+      try {
+        const raw = window.AndroidFileDragy.getLocalTurnConfig();
+        if (raw) {
+          this.addPeerIceServer(JSON.parse(raw));
+        }
+      } catch {
+        // Ignore parse error
+      }
+    }
 
     const pc = new RTCPeerConnection({
       iceCandidatePoolSize: 4,
@@ -181,7 +217,9 @@ export class P2PFileTransfer {
           return;
         }
         this.abortAllTransfers('Connection lost');
-        this.onStateChange?.('disconnected');
+        if (!this.fatalIceFailed) {
+          this.onStateChange?.('disconnected');
+        }
       } else if (state === 'closed') {
         this.abortAllTransfers('Connection lost');
       }
@@ -207,6 +245,7 @@ export class P2PFileTransfer {
             }
           }, 1200);
         } else {
+          this.fatalIceFailed = true;
           const failureMsg = `Blocked by Hotspot / Firewall (${this.formatCandidateStats()}). Same Wi-Fi works directly; for Hotspot, scan your laptop local IP QR (npm start) or add Metered TURN keys in Vercel.`;
           this.onPairingStage?.(failureMsg);
           this.onStateChange?.('disconnected');

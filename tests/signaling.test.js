@@ -392,6 +392,33 @@ async function runTests() {
     assert.strictEqual(sPollA2.payload.answer, null);
     assert.deepStrictEqual(sPollA2.payload.peerIce, []);
 
+    // 5b. Verify private LAN turnHint relay (accepts RFC1918, rejects public IP)
+    const privateHint = {
+      urls: ['turn:192.168.43.1:54321?transport=tcp', 'turn:8.8.8.8:3478?transport=tcp'],
+      username: 'fd_abc123',
+      credential: 'secretcred99',
+    };
+    await invokeSignal('POST', '/api/signal', {
+      type: 'join',
+      room: 'TRN123',
+      clientId: 'and-t1',
+      deviceName: 'Android APK',
+      turnHint: privateHint,
+    });
+    const tJoinB = await invokeSignal('POST', '/api/signal', {
+      type: 'join',
+      room: 'TRN123',
+      clientId: 'web-t2',
+      deviceName: 'Laptop Chrome',
+    });
+    assert.ok(tJoinB.payload.peerTurnHint);
+    assert.deepStrictEqual(tJoinB.payload.peerTurnHint.urls, ['turn:192.168.43.1:54321?transport=tcp']);
+    assert.strictEqual(tJoinB.payload.peerTurnHint.username, 'fd_abc123');
+    const tPollB = await invokeSignal('GET', '/api/signal?room=TRN123&clientId=web-t2');
+    assert.deepStrictEqual(tPollB.payload.peerTurnHint.urls, ['turn:192.168.43.1:54321?transport=tcp']);
+    await invokeSignal('POST', '/api/signal', { type: 'leave', room: 'TRN123', clientId: 'and-t1' });
+    await invokeSignal('POST', '/api/signal', { type: 'leave', room: 'TRN123', clientId: 'web-t2' });
+
     // 6. Test Vercel Nearby Discovery & 4-Digit PIN 1-to-1 Lock (/api/nearby.js)
     const nearbyHandler = require('../api/nearby');
     async function invokeNearby(method, urlPath, body = null, ip = '203.0.113.42') {

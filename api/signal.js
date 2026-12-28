@@ -76,6 +76,22 @@ function sanitizeNonce(raw, now) {
   return `${now}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+const PRIVATE_TURN_URL_REGEX = /^turn:(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}):\d{2,5}(\?transport=(tcp|udp))?$/;
+
+function sanitizeTurnHint(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const rawUrls = Array.isArray(raw.urls) ? raw.urls : (typeof raw.urls === 'string' ? [raw.urls] : []);
+  const urls = rawUrls
+    .filter((u) => typeof u === 'string' && PRIVATE_TURN_URL_REGEX.test(u.trim()))
+    .map((u) => u.trim())
+    .slice(0, 4);
+  if (urls.length === 0) return null;
+  const username = typeof raw.username === 'string' ? raw.username.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) : '';
+  const credential = typeof raw.credential === 'string' ? raw.credential.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) : '';
+  if (!username || !credential) return null;
+  return { urls, username, credential };
+}
+
 function isSlotAlive(slot, now) {
   return Boolean(slot && slot.clientId && typeof slot.lastSeen === 'number' && now - slot.lastSeen < SLOT_TTL_MS);
 }
@@ -192,6 +208,7 @@ module.exports = async function handler(req, res) {
         peerId: otherSlot ? otherSlot.clientId : '',
         peerDevice: otherSlot ? otherSlot.deviceName : '',
         peerJoinedAt: otherSlot ? (otherSlot.joinedAt || 0) : 0,
+        peerTurnHint: otherSlot ? (otherSlot.turnHint || null) : null,
         offer: otherSlot && offer && offer.fromId !== clientId ? offer : null,
         answer: otherSlot && answer && answer.fromId !== clientId ? answer : null,
         peerIce: otherSlot && Array.isArray(peerIceObj?.candidates) ? peerIceObj.candidates : [],
@@ -220,13 +237,14 @@ module.exports = async function handler(req, res) {
     switch (type) {
       case 'join': {
         const deviceName = sanitizeDeviceName(body.deviceName);
+        const turnHint = sanitizeTurnHint(body.turnHint);
         const [rawA, rawB] = await Promise.all([store.get(slotAKey), store.get(slotBKey)]);
         const slotA = isSlotAlive(rawA, now) ? rawA : null;
         const slotB = isSlotAlive(rawB, now) ? rawB : null;
 
         // Already occupying Slot A (refresh / reattach)
         if (slotA && slotA.clientId === clientId) {
-          await store.set(slotAKey, { ...slotA, deviceName, lastSeen: now }, CACHE_TTL_SEC);
+          await store.set(slotAKey, { ...slotA, deviceName, turnHint: turnHint || slotA.turnHint || null, lastSeen: now }, CACHE_TTL_SEC);
           if (slotB) {
             if (!body.reattach) {
               await resetSignals(store, room, clientId);
@@ -238,6 +256,7 @@ module.exports = async function handler(req, res) {
               peers: 2,
               peerId: slotB.clientId,
               peerDevice: slotB.deviceName,
+              peerTurnHint: slotB.turnHint || null,
             });
             return;
           }
@@ -247,7 +266,7 @@ module.exports = async function handler(req, res) {
 
         // Already occupying Slot B (refresh / reattach)
         if (slotB && slotB.clientId === clientId) {
-          await store.set(slotBKey, { ...slotB, deviceName, lastSeen: now }, CACHE_TTL_SEC);
+          await store.set(slotBKey, { ...slotB, deviceName, turnHint: turnHint || slotB.turnHint || null, lastSeen: now }, CACHE_TTL_SEC);
           if (slotA) {
             if (!body.reattach) {
               await resetSignals(store, room, clientId);
@@ -259,6 +278,7 @@ module.exports = async function handler(req, res) {
               peers: 2,
               peerId: slotA.clientId,
               peerDevice: slotA.deviceName,
+              peerTurnHint: slotA.turnHint || null,
             });
             return;
           }
@@ -268,7 +288,7 @@ module.exports = async function handler(req, res) {
 
         // Empty room -> join Slot A as initiator
         if (!slotA && !slotB) {
-          await store.set(slotAKey, { clientId, deviceName, joinedAt: now, lastSeen: now }, CACHE_TTL_SEC);
+          await store.set(slotAKey, { clientId, deviceName, turnHint, joinedAt: now, lastSeen: now }, CACHE_TTL_SEC);
           await resetSignals(store, room, clientId);
           res.status(200).json({ type: 'room-joined', room, role: 'initiator', peers: 1, peerId: '' });
           return;
@@ -276,7 +296,7 @@ module.exports = async function handler(req, res) {
 
         // Slot A occupied -> join Slot B as responder
         if (slotA && !slotB) {
-          await store.set(slotBKey, { clientId, deviceName, joinedAt: now, lastSeen: now }, CACHE_TTL_SEC);
+          await store.set(slotBKey, { clientId, deviceName, turnHint, joinedAt: now, lastSeen: now }, CACHE_TTL_SEC);
           await resetSignals(store, room, clientId);
           res.status(200).json({
             type: 'room-joined',
@@ -285,13 +305,14 @@ module.exports = async function handler(req, res) {
             peers: 2,
             peerId: slotA.clientId,
             peerDevice: slotA.deviceName,
+            peerTurnHint: slotA.turnHint || null,
           });
           return;
         }
 
         // Slot B occupied -> join Slot A as initiator
         if (!slotA && slotB) {
-          await store.set(slotAKey, { clientId, deviceName, joinedAt: now, lastSeen: now }, CACHE_TTL_SEC);
+          await store.set(slotAKey, { clientId, deviceName, turnHint, joinedAt: now, lastSeen: now }, CACHE_TTL_SEC);
           await resetSignals(store, room, clientId);
           res.status(200).json({
             type: 'room-joined',
@@ -300,13 +321,14 @@ module.exports = async function handler(req, res) {
             peers: 2,
             peerId: slotB.clientId,
             peerDevice: slotB.deviceName,
+            peerTurnHint: slotB.turnHint || null,
           });
           return;
         }
 
         // Both slots occupied — replace stale slot (>12s idle) cleanly
         if (now - slotB.lastSeen > STALE_REPLACE_MS) {
-          await store.set(slotBKey, { clientId, deviceName, joinedAt: now, lastSeen: now }, CACHE_TTL_SEC);
+          await store.set(slotBKey, { clientId, deviceName, turnHint, joinedAt: now, lastSeen: now }, CACHE_TTL_SEC);
           await resetSignals(store, room, clientId);
           res.status(200).json({
             type: 'room-joined',
@@ -315,12 +337,13 @@ module.exports = async function handler(req, res) {
             peers: 2,
             peerId: slotA.clientId,
             peerDevice: slotA.deviceName,
+            peerTurnHint: slotA.turnHint || null,
           });
           return;
         }
 
         if (now - slotA.lastSeen > STALE_REPLACE_MS) {
-          await store.set(slotAKey, { clientId, deviceName, joinedAt: now, lastSeen: now }, CACHE_TTL_SEC);
+          await store.set(slotAKey, { clientId, deviceName, turnHint, joinedAt: now, lastSeen: now }, CACHE_TTL_SEC);
           await resetSignals(store, room, clientId);
           res.status(200).json({
             type: 'room-joined',
@@ -329,6 +352,7 @@ module.exports = async function handler(req, res) {
             peers: 2,
             peerId: slotB.clientId,
             peerDevice: slotB.deviceName,
+            peerTurnHint: slotB.turnHint || null,
           });
           return;
         }

@@ -57,6 +57,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private final Map<String, ActiveSave> activeSaves = new ConcurrentHashMap<>();
+    private LocalTurnRelay localTurnRelay;
     private ActivityResultLauncher<String[]> btPermissionLauncher;
     private ActivityResultLauncher<Intent> btShareFilePickerLauncher;
 
@@ -106,10 +107,22 @@ public class MainActivity extends BridgeActivity {
             getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
             getBridge().getWebView().addJavascriptInterface(new AndroidFileBridge(), "AndroidFileDragy");
         }
+
+        // Start embedded zero-storage local TURN relay (TCP+UDP) for instant Hotspot/Wi-Fi P2P
+        try {
+            localTurnRelay = new LocalTurnRelay();
+            localTurnRelay.start();
+        } catch (Exception ignored) {
+            localTurnRelay = null;
+        }
     }
 
     @Override
     public void onDestroy() {
+        if (localTurnRelay != null) {
+            localTurnRelay.stop();
+            localTurnRelay = null;
+        }
         for (String id : activeSaves.keySet()) {
             abortSaveInternal(id);
         }
@@ -300,6 +313,11 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void abortSave(String id) {
             abortSaveInternal(id);
+        }
+
+        @JavascriptInterface
+        public String getLocalTurnConfig() {
+            return localTurnRelay != null ? localTurnRelay.getIceServerConfigJson() : "";
         }
 
         @JavascriptInterface

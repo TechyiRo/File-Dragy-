@@ -210,6 +210,7 @@ export class SignalingClient {
         room: nextRoom,
         clientId: nextClient || this.httpClientId,
         deviceName: this.httpDeviceName || payload.deviceName || '',
+        turnHint: payload.turnHint || null,
         reattach: true,
       };
     }
@@ -322,6 +323,7 @@ export class SignalingClient {
                       role: 'initiator',
                       peers: 2,
                       peerDevice: data.peerDevice || 'Peer Device',
+                      peerTurnHint: data.peerTurnHint || null,
                     });
                   } else if (!hasIncomingOffer) {
                     await this.onMessage?.({
@@ -330,6 +332,7 @@ export class SignalingClient {
                       role: 'responder',
                       peers: 2,
                       peerDevice: data.peerDevice || 'Peer Device',
+                      peerTurnHint: data.peerTurnHint || null,
                     });
                   }
                 }
