@@ -4565,3 +4565,177 @@ a.btn {
   0%   { transform: scaleY(0.4); }
   100% { transform: scaleY(1.1); }
 }
+
+/* ============================================================
+   Kids Pulling Wires to Center Connection Vibe Animation
+   ============================================================ */
+.connect-kids-card {
+  width: min(390px, 92vw);
+  max-width: 92vw;
+  padding: 20px 18px 22px;
+}
+
+.kids-wire-scene {
+  width: 100%;
+  border-radius: 18px;
+  padding: 8px 6px 4px;
+  background: var(--neu-white-bg, #ebeef3);
+  box-shadow: var(--neu-white-inset);
+  overflow: hidden;
+}
+
+.kids-wire-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+/* Wires smoothly draw/stretch from each device toward center as the kids pull */
+.kw-wire {
+  stroke-dasharray: 160;
+  stroke-dashoffset: 160;
+  animation: kwWirePull 1.08s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards;
+}
+
+@keyframes kwWirePull {
+  0%   { stroke-dashoffset: 160; }
+  100% { stroke-dashoffset: 0; }
+}
+
+/* Glowing energy surges back along both wires right after plug snaps together! */
+.kw-wire-energy {
+  stroke-dasharray: 160;
+  stroke-dashoffset: 160;
+  opacity: 0;
+  animation: kwEnergyFlow 0.7s ease-out 1.12s forwards;
+}
+
+@keyframes kwEnergyFlow {
+  0%   { stroke-dashoffset: 160; opacity: 1; }
+  100% { stroke-dashoffset: 0;   opacity: 1; }
+}
+
+/* Device screens light up emerald when connected */
+.kw-screen-glow {
+  opacity: 0;
+  animation: kwScreenOn 0.45s ease-out 1.25s forwards;
+}
+
+@keyframes kwScreenOn {
+  0%   { opacity: 0; }
+  100% { opacity: 0.92; }
+}
+
+/* Little Boy walks & pulls from left to center, then does a happy hop */
+.kw-boy {
+  transform: translate3d(-84px, 0, 0);
+  animation:
+    kwBoyPull 1.08s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards,
+    kwHappyHop 0.48s cubic-bezier(0.22, 1, 0.36, 1) 1.18s forwards;
+}
+
+@keyframes kwBoyPull {
+  0%   { transform: translate3d(-84px, 0, 0); }
+  25%  { transform: translate3d(-62px, -2px, 0); }
+  50%  { transform: translate3d(-38px, 0, 0); }
+  75%  { transform: translate3d(-16px, -2px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+/* Little Girl walks & pulls from right to center, then does a happy hop */
+.kw-girl {
+  transform: translate3d(84px, 0, 0);
+  animation:
+    kwGirlPull 1.08s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards,
+    kwHappyHop 0.48s cubic-bezier(0.22, 1, 0.36, 1) 1.18s forwards;
+}
+
+@keyframes kwGirlPull {
+  0%   { transform: translate3d(84px, 0, 0); }
+  25%  { transform: translate3d(62px, -2px, 0); }
+  50%  { transform: translate3d(38px, 0, 0); }
+  75%  { transform: translate3d(16px, -2px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes kwHappyHop {
+  0%   { transform: translate3d(0, 0, 0); }
+  45%  { transform: translate3d(0, -7px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+/* Stepping leg motion while pulling */
+.kw-leg {
+  transform-box: fill-box;
+  transform-origin: top center;
+}
+
+.kw-leg-a {
+  animation: kwStepA 0.28s ease-in-out 4;
+}
+
+.kw-leg-b {
+  animation: kwStepB 0.28s ease-in-out 4;
+}
+
+@keyframes kwStepA {
+  0%, 100% { transform: rotate(-14deg); }
+  50%      { transform: rotate(16deg); }
+}
+
+@keyframes kwStepB {
+  0%, 100% { transform: rotate(16deg); }
+  50%      { transform: rotate(-14deg); }
+}
+
+/* Center Spark Burst when plugs click together at 1.10s */
+.kw-spark-burst {
+  opacity: 0;
+  animation: kwSparkPop 0.95s cubic-bezier(0.22, 1, 0.36, 1) 1.08s forwards;
+}
+
+.kw-spark-ring {
+  transform-origin: 0 0;
+  animation: kwSparkRing 0.85s ease-out 1.08s forwards;
+}
+
+@keyframes kwSparkPop {
+  0%   { opacity: 0; }
+  18%  { opacity: 1; }
+  75%  { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
+@keyframes kwSparkRing {
+  0%   { transform: scale(0.35); opacity: 1; }
+  100% { transform: scale(2.6);  opacity: 0; }
+}
+
+/* Outer shockwaves trigger right at plug-click (1.10s) */
+.connect-vibe-overlay .connect-wave.w1 { animation-delay: 1.08s; }
+.connect-vibe-overlay .connect-wave.w2 { animation-delay: 1.24s; }
+.connect-vibe-overlay .connect-wave.w3 { animation-delay: 1.40s; }
+
+.connect-vibe-pill-delayed {
+  opacity: 0;
+  transform: scale(0.86);
+  animation: kwPillReveal 0.4s cubic-bezier(0.22, 1, 0.36, 1) 1.12s forwards;
+}
+
+@keyframes kwPillReveal {
+  0%   { opacity: 0; transform: scale(0.82); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.connect-vibe-overlay.is-reduced .kw-boy,
+.connect-vibe-overlay.is-reduced .kw-girl,
+.connect-vibe-overlay.is-reduced .kw-wire,
+.connect-vibe-overlay.is-reduced .kw-wire-energy,
+.connect-vibe-overlay.is-reduced .kw-screen-glow,
+.connect-vibe-overlay.is-reduced .connect-vibe-pill-delayed {
+  animation: none;
+  transform: none;
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
