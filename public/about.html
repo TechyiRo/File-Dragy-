@@ -4,17 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#16181d" />
-  <meta name="description" content="Complete guide to FileDraggy — free zero-storage Peer-to-Peer file transfer web app and Android APK. Learn about supported devices, OS, Wi-Fi/Hotspot/Bluetooth connections, core features, and developer info." />
+  <meta name="description" content="Complete animated guide to FileDraggy — free zero-storage Peer-to-Peer file transfer web app and Android APK. Explore app previews, supported devices & OS, Wi-Fi/Hotspot/Bluetooth connections, core features, and developer info." />
   <meta name="keywords" content="FileDraggy, File Dragy, peer to peer file transfer, P2P file sharing, Android to PC file transfer, WebRTC file transfer, zero storage file transfer, hotspot file transfer" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://filedragy.vercel.app/about" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="FileDraggy" />
   <meta property="og:title" content="About FileDraggy — Zero-Storage P2P File Transfer Platform" />
-  <meta property="og:description" content="Everything about FileDraggy: supported OS & devices, Wi-Fi/Hotspot/4G/Bluetooth connectivity, Hyper 8 MB WebRTC pipeline, and developer info." />
+  <meta property="og:description" content="Interactive guide to FileDraggy: app screenshots, kids P2P transfer animation, supported OS & devices, Wi-Fi/Hotspot/4G/Bluetooth connectivity, and developer info." />
   <meta property="og:url" content="https://filedragy.vercel.app/about" />
-  <meta property="og:image" content="https://filedragy.vercel.app/icons/icon-512.png" />
-  <title>About FileDraggy — Complete App, Devices, OS &amp; Feature Guide</title>
+  <meta property="og:image" content="https://filedragy.vercel.app/images/app-hyper-transfer.jpg" />
+  <title>About FileDraggy — Interactive App Guide, Devices, OS &amp; Core Features</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='100%25' stop-color='%239ca3af'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%2316181d'/%3E%3Cpath d='M32 9L52 20.5V43.5L32 55L12 43.5V20.5L32 9Z' fill='none' stroke='url(%23g)' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M22 44V26.5L34 19.5M22 33.5L34 27V44L44 38.2V26.5L34 20.8' fill='none' stroke='url(%23g)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
@@ -64,51 +64,262 @@
     </header>
 
     <!-- Hero Porcelain White Neumorphic Card -->
-    <section class="about-hero neu-white-card">
+    <section class="about-hero neu-white-card" data-reveal>
       <div class="about-hero-eyebrow">
         <span class="about-pill-dark">FILEDRAGGY · WEB &amp; ANDROID</span>
         <span class="about-pill-soft">0 KB Server Storage · 100% Free</span>
       </div>
       <h2 class="about-hero-title">Direct, Encrypted File Transfer Between Every Device.</h2>
       <p class="about-hero-desc">
-        <strong>FileDraggy</strong> lets you stream photos, videos, documents, ZIPs, and APKs directly between your mobile phone and desktop computer using encrypted <strong>WebRTC DataChannels</strong>. No accounts, no file-size limits, and zero bytes ever stored on any cloud server.
+        <strong>FileDraggy</strong> lets you toss photos, 4K videos, documents, ZIPs, and APKs directly between your mobile phone and desktop computer using encrypted <strong>WebRTC DataChannels</strong>. No accounts, no size limits, and zero bytes ever stored on any cloud server.
       </p>
 
       <div class="about-hero-actions">
         <a href="/" class="btn btn-primary btn-lg">Start Transferring Now</a>
         <a href="/downloads/FileDragy.apk" download="FileDragy.apk" class="btn btn-neu btn-lg">Download Android App (.apk)</a>
+        <button type="button" class="btn btn-neu btn-lg" data-throw-type="photo" data-throw-dir="rtl" data-scroll-stage>
+          ▶ Watch File Toss Demo
+        </button>
       </div>
 
       <div class="about-stats-row">
-        <div class="about-stat-well">
+        <div class="about-stat-well" data-reveal data-delay="60">
           <span class="about-stat-val">0 KB</span>
           <span class="about-stat-lbl">Cloud Storage</span>
         </div>
-        <div class="about-stat-well">
+        <div class="about-stat-well" data-reveal data-delay="120">
           <span class="about-stat-val">8 MB</span>
           <span class="about-stat-lbl">Hyper SCTP Pipe</span>
         </div>
-        <div class="about-stat-well">
+        <div class="about-stat-well" data-reveal data-delay="180">
           <span class="about-stat-val">1-to-1</span>
           <span class="about-stat-lbl">4-Digit PIN Lock</span>
         </div>
-        <div class="about-stat-well">
+        <div class="about-stat-well" data-reveal data-delay="240">
           <span class="about-stat-val">DTLS</span>
           <span class="about-stat-lbl">End-to-End Encrypted</span>
         </div>
       </div>
     </section>
 
+    <!-- Interactive Animated Stage: Kids Throw & Catch File Transfer (Right -> Left) -->
+    <section class="about-section" data-reveal>
+      <div class="neu-card kids-stage-card">
+        <div class="kids-stage-header">
+          <div>
+            <span class="micro-label">LIVE INTERACTIVE DEMO</span>
+            <h3>Watch How FileDraggy Tosses Files Device-to-Device</h3>
+          </div>
+          <div class="kids-stage-meta">
+            <span class="kids-speed-chip"><i class="kids-pulse-dot"></i> <strong id="stageSpeedReadout">68.4 MB/s</strong></span>
+            <span class="kids-speed-chip">0 KB Cloud</span>
+          </div>
+        </div>
+
+        <div id="kidsTransferStage" class="kids-stage-arena" aria-live="polite">
+          <!-- Dotted P2P Parabolic Flight Arc -->
+          <svg class="kids-arc-svg" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden="true">
+            <path class="kids-arc-track" d="M 650 135 Q 400 10 150 135" fill="none" />
+            <path class="kids-arc-glow" d="M 650 135 Q 400 10 150 135" fill="none" />
+          </svg>
+
+          <!-- Left Side: Catching Kid (Girl) + Receiver Device -->
+          <div class="kid-actor kid-left" aria-hidden="true">
+            <div class="kid-device-tag">
+              <span class="kid-device-dot"></span>
+              <span>Laptop · Receiver</span>
+            </div>
+            <svg class="kid-svg" viewBox="0 0 120 140" fill="none">
+              <!-- Soft ground shadow -->
+              <ellipse class="kid-shadow" cx="60" cy="130" rx="30" ry="6" fill="rgba(0,0,0,0.45)" />
+              <!-- Legs -->
+              <path d="M51 98 L47 124" stroke="#e2e8f0" stroke-width="6.5" stroke-linecap="round" />
+              <path d="M69 98 L74 124" stroke="#e2e8f0" stroke-width="6.5" stroke-linecap="round" />
+              <!-- Shoes -->
+              <ellipse cx="45" cy="126" rx="7" ry="4" fill="#ffffff" />
+              <ellipse cx="76" cy="126" rx="7" ry="4" fill="#ffffff" />
+              <!-- Dress / Hoodie body -->
+              <path d="M44 64 C44 58 76 58 76 64 L82 100 L38 100 Z" fill="#ebeef3" stroke="#cbd5e1" stroke-width="1.5" />
+              <circle cx="60" cy="78" r="5" fill="#16181d" />
+              <!-- Catching Arms (animate up & forward on catch) -->
+              <g class="kid-left-arms">
+                <path d="M46 68 Q34 78 40 90" stroke="#fde68a" stroke-width="6" stroke-linecap="round" fill="none" />
+                <path d="M74 68 Q94 64 104 54" stroke="#fde68a" stroke-width="6" stroke-linecap="round" fill="none" />
+                <circle cx="105" cy="53" r="4.5" fill="#fde68a" />
+              </g>
+              <!-- Head + Pigtails -->
+              <circle cx="40" cy="36" r="8" fill="#1e293b" />
+              <circle cx="80" cy="36" r="8" fill="#1e293b" />
+              <circle cx="60" cy="40" r="18" fill="#fde68a" />
+              <path d="M43 36 C44 21 76 21 77 36 C70 29 50 29 43 36 Z" fill="#1e293b" />
+              <!-- Happy Face looking right -->
+              <circle cx="57" cy="40" r="2.2" fill="#121418" />
+              <circle cx="67" cy="40" r="2.2" fill="#121418" />
+              <path d="M57 47 Q62 52 67 47" stroke="#121418" stroke-width="2" stroke-linecap="round" fill="none" />
+            </svg>
+            <span class="kid-role-badge">Catches &amp; Auto-Saves</span>
+          </div>
+
+          <!-- Center Flying File Parcel -->
+          <div id="flyingFileParcel" class="flying-parcel" aria-hidden="true">
+            <span id="parcelTypeBadge" class="parcel-type-badge">JPG</span>
+            <div class="parcel-meta">
+              <strong id="parcelFileName">IMG_4092.JPG</strong>
+              <span id="parcelFileSize">12.4 MB</span>
+            </div>
+          </div>
+
+          <!-- Celebratory Sparkle Burst on Catch -->
+          <div id="catchSparkBurst" class="catch-spark-burst is-left" aria-hidden="true"></div>
+
+          <!-- Right Side: Throwing Kid (Boy) + Sender Device -->
+          <div class="kid-actor kid-right" aria-hidden="true">
+            <div class="kid-device-tag">
+              <span class="kid-device-dot"></span>
+              <span>Phone · Sender</span>
+            </div>
+            <svg class="kid-svg" viewBox="0 0 120 140" fill="none">
+              <ellipse class="kid-shadow" cx="60" cy="130" rx="30" ry="6" fill="rgba(0,0,0,0.45)" />
+              <!-- Legs -->
+              <path d="M50 96 L44 124" stroke="#94a3b8" stroke-width="6.5" stroke-linecap="round" />
+              <path d="M68 96 L74 124" stroke="#94a3b8" stroke-width="6.5" stroke-linecap="round" />
+              <ellipse cx="42" cy="126" rx="7" ry="4" fill="#ffffff" />
+              <ellipse cx="76" cy="126" rx="7" ry="4" fill="#ffffff" />
+              <!-- Hoodie Body -->
+              <rect x="42" y="60" width="36" height="40" rx="12" fill="#252832" stroke="#475569" stroke-width="1.5" />
+              <path d="M54 74 L66 74" stroke="#ebeef3" stroke-width="3" stroke-linecap="round" />
+              <!-- Throwing Arm (winds back then flicks left) -->
+              <g class="kid-right-arm">
+                <path d="M44 68 Q26 60 16 48" stroke="#fde68a" stroke-width="6" stroke-linecap="round" fill="none" />
+                <circle cx="15" cy="47" r="4.5" fill="#fde68a" />
+              </g>
+              <path d="M76 68 Q86 80 80 92" stroke="#fde68a" stroke-width="6" stroke-linecap="round" fill="none" />
+              <!-- Head + Cap -->
+              <circle cx="60" cy="40" r="18" fill="#fde68a" />
+              <path d="M41 35 C42 20 78 20 79 35 Z" fill="#ebeef3" />
+              <path d="M35 35 L58 35" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" />
+              <!-- Happy Face looking left -->
+              <circle cx="53" cy="41" r="2.2" fill="#121418" />
+              <circle cx="63" cy="41" r="2.2" fill="#121418" />
+              <path d="M53 48 Q58 53 63 48" stroke="#121418" stroke-width="2" stroke-linecap="round" fill="none" />
+            </svg>
+            <span class="kid-role-badge">Tosses File P2P</span>
+          </div>
+
+          <!-- Live Status Ticker inside Arena -->
+          <div id="stageLiveStatus" class="kids-stage-status">
+            Ready — Click any file below to watch Right Kid toss to Left Kid!
+          </div>
+        </div>
+
+        <!-- Interactive Throw Controls -->
+        <div class="kids-stage-controls">
+          <button type="button" class="btn btn-primary btn-xs is-active" data-throw-type="photo" data-throw-dir="rtl">Throw Photo (R → L)</button>
+          <button type="button" class="btn btn-neu btn-xs" data-throw-type="video" data-throw-dir="rtl">Throw 4K Video (R → L)</button>
+          <button type="button" class="btn btn-neu btn-xs" data-throw-type="zip" data-throw-dir="rtl">Throw ZIP (R → L)</button>
+          <button type="button" class="btn btn-neu btn-xs" data-throw-type="doc" data-throw-dir="ltr">Throw PDF (L → R)</button>
+          <button type="button" id="stageAutoToggle" class="btn btn-neu btn-xs is-active">Auto Play: ON</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visual App Showcase + Core Functionalities -->
+    <section class="about-section">
+      <div class="about-section-head" data-reveal>
+        <span class="micro-label">APP SHOWCASE &amp; CORE FUNCTIONALITIES</span>
+        <h3>Explore the Real FileDraggy Experience</h3>
+        <p class="about-section-sub">Tap any preview image to inspect full-size, or hit <strong>Demo Throw</strong> to see it in action on the animated stage.</p>
+      </div>
+
+      <div class="about-showcase-grid">
+        <article class="neu-white-card showcase-card" data-reveal data-delay="40">
+          <div class="showcase-media-wrap"
+               data-lightbox-src="/images/app-pairing.jpg"
+               data-lightbox-title="Available Devices Radar & 4-Digit PIN 1-to-1 Lock"
+               data-lightbox-caption="Discover nearby Wi-Fi, Hotspot, and Bluetooth devices automatically, save your permanent device name, and pair securely with a 4-digit PIN.">
+            <img src="/images/app-pairing.jpg" alt="FileDraggy Available Devices Radar and 4-Digit PIN 1-to-1 Lock UI" loading="lazy" />
+            <span class="showcase-pill">1-to-1 PIN Lock</span>
+            <span class="showcase-zoom-hint">Click to Zoom</span>
+          </div>
+          <div class="showcase-body">
+            <h4>1. Available Devices Radar + 4-Digit PIN</h4>
+            <p>No room codes or QR scanning friction. Open FileDraggy on both devices, save your permanent device name, tap <strong>Request</strong>, and confirm the 4-digit PIN for an exclusive 1-to-1 encrypted link.</p>
+            <div class="showcase-actions">
+              <button type="button" class="btn btn-primary btn-xs" data-throw-type="doc" data-throw-dir="rtl" data-scroll-stage>Demo Throw →</button>
+              <span class="about-pill-soft">Instant Unpair on Disconnect</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="neu-white-card showcase-card" data-reveal data-delay="120">
+          <div class="showcase-media-wrap"
+               data-lightbox-src="/images/app-edge-drag.jpg"
+               data-lightbox-title="Hold & Drag-to-Edge Cross-Screen Portal"
+               data-lightbox-caption="Hold any photo or file for 200ms and slide it toward your aligned screen edge (Left, Right, or Top) to watch it glide directly onto your connected laptop or phone.">
+            <img src="/images/app-edge-drag.jpg" alt="FileDraggy Hold and Drag-to-Edge cross-screen photo transfer UI" loading="lazy" />
+            <span class="showcase-pill">Cross-Screen Edge Portal</span>
+            <span class="showcase-zoom-hint">Click to Zoom</span>
+          </div>
+          <div class="showcase-body">
+            <h4>2. Hold &amp; Drag-to-Edge Cross-Screen Transfer</h4>
+            <p>Stage photos in the local Edge Gallery with instant zero-upload previews, hold for 200 ms, and slide toward the glowing Edge Portal to send files flying seamlessly across screens at 60fps.</p>
+            <div class="showcase-actions">
+              <button type="button" class="btn btn-primary btn-xs" data-throw-type="photo" data-throw-dir="rtl" data-scroll-stage>Demo Photo Toss →</button>
+              <span class="about-pill-soft">Bidirectional Sync</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="neu-white-card showcase-card" data-reveal data-delay="200">
+          <div class="showcase-media-wrap"
+               data-lightbox-src="/images/app-hyper-transfer.jpg"
+               data-lightbox-title="Hyper 8 MB / 64 KB WebRTC Streaming Pipeline"
+               data-lightbox-caption="Adaptive 64 KB SCTP chunks, 4 MB double-buffered disk read-ahead, 8 MB high-water backpressure, DTLS end-to-end encryption, and 0 KB cloud storage.">
+            <img src="/images/app-hyper-transfer.jpg" alt="FileDraggy Hyper 8 MB WebRTC DataChannel file transfer speed dashboard" loading="lazy" />
+            <span class="showcase-pill">Hyper 8 MB SCTP Pipe</span>
+            <span class="showcase-zoom-hint">Click to Zoom</span>
+          </div>
+          <div class="showcase-body">
+            <h4>3. Hyper-Speed Zero-Storage Pipeline</h4>
+            <p>Adaptive 64 KB chunks, 4 MB disk read-ahead, 8 MB backpressure control, and 1 MB Android JNI batching stream huge 4K videos and ZIPs at maximum Wi-Fi speed with automatic RAM cleanup.</p>
+            <div class="showcase-actions">
+              <button type="button" class="btn btn-primary btn-xs" data-throw-type="video" data-throw-dir="rtl" data-scroll-stage>Demo 4K Video Toss →</button>
+              <span class="about-pill-soft">DTLS Encrypted</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="neu-white-card showcase-card" data-reveal data-delay="280">
+          <div class="showcase-media-wrap"
+               data-lightbox-src="/images/app-ecosystem.jpg"
+               data-lightbox-title="Multi-Device & Multi-OS P2P Ecosystem"
+               data-lightbox-caption="Connect Android (Native APK), Windows, macOS, Linux, and iOS/iPadOS effortlessly over Wi-Fi, Mobile Hotspot, 4G/5G + VPN, or Android Bluetooth.">
+            <img src="/images/app-ecosystem.jpg" alt="FileDraggy multi-device ecosystem connecting Android, Windows, macOS, and iOS" loading="lazy" />
+            <span class="showcase-pill">Web + Native Android APK</span>
+            <span class="showcase-zoom-hint">Click to Zoom</span>
+          </div>
+          <div class="showcase-body">
+            <h4>4. Every Device, Every Network, Living Animations</h4>
+            <p>Works across Android APK, Windows, macOS, Linux, and iOS with animated kids wire-connect/disconnect vibes, Image Sprinkler bursts for photos, and 3D File Flow Open for documents.</p>
+            <div class="showcase-actions">
+              <button type="button" class="btn btn-primary btn-xs" data-throw-type="zip" data-throw-dir="ltr" data-scroll-stage>Demo Reverse Toss →</button>
+              <span class="about-pill-soft">Wi-Fi · Hotspot · BT</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <!-- Section 1: Connection & Network Support -->
     <section class="about-section">
-      <div class="about-section-head">
+      <div class="about-section-head" data-reveal>
         <span class="micro-label">CONNECTIVITY</span>
         <h3>All Supported Connection Modes</h3>
         <p class="about-section-sub">Whether you are on the same router, offline mobile hotspot, office VPN, or separate cellular networks, FileDraggy adapts automatically.</p>
       </div>
 
       <div class="about-grid-4">
-        <article class="neu-card about-card">
+        <article class="neu-card about-card" data-reveal data-delay="40">
           <div class="about-card-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
           </div>
@@ -117,7 +328,7 @@
           <span class="about-tag">Auto Radar · LAN Speed</span>
         </article>
 
-        <article class="neu-card about-card">
+        <article class="neu-card about-card" data-reveal data-delay="100">
           <div class="about-card-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>
           </div>
@@ -126,7 +337,7 @@
           <span class="about-tag">Embedded Local TURN</span>
         </article>
 
-        <article class="neu-card about-card">
+        <article class="neu-card about-card" data-reveal data-delay="160">
           <div class="about-card-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
           </div>
@@ -135,7 +346,7 @@
           <span class="about-tag">Port 443 TLS Relay</span>
         </article>
 
-        <article class="neu-card about-card">
+        <article class="neu-card about-card" data-reveal data-delay="220">
           <div class="about-card-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg>
           </div>
@@ -147,7 +358,7 @@
     </section>
 
     <!-- Section 2: Supported Devices & Operating Systems -->
-    <section class="about-section">
+    <section class="about-section" data-reveal>
       <div class="neu-white-card about-os-panel">
         <div class="about-section-head">
           <span class="micro-label">COMPATIBILITY</span>
@@ -156,7 +367,7 @@
         </div>
 
         <div class="about-os-grid">
-          <div class="about-os-item">
+          <div class="about-os-item" data-reveal data-delay="50">
             <div class="about-os-top">
               <strong>Android (Phones &amp; Tablets)</strong>
               <span class="about-pill-dark">Native APK + Web</span>
@@ -169,7 +380,7 @@
             </ul>
           </div>
 
-          <div class="about-os-item">
+          <div class="about-os-item" data-reveal data-delay="110">
             <div class="about-os-top">
               <strong>Windows (10 &amp; 11)</strong>
               <span class="about-pill-dark">Chrome · Edge · Firefox</span>
@@ -181,7 +392,7 @@
             </ul>
           </div>
 
-          <div class="about-os-item">
+          <div class="about-os-item" data-reveal data-delay="170">
             <div class="about-os-top">
               <strong>macOS &amp; Linux</strong>
               <span class="about-pill-dark">Chrome · Safari · Brave</span>
@@ -193,7 +404,7 @@
             </ul>
           </div>
 
-          <div class="about-os-item">
+          <div class="about-os-item" data-reveal data-delay="230">
             <div class="about-os-top">
               <strong>iPhone &amp; iPad (iOS / iPadOS)</strong>
               <span class="about-pill-dark">Safari · Chrome</span>
@@ -208,65 +419,25 @@
       </div>
     </section>
 
-    <!-- Section 3: Core Functionalities -->
-    <section class="about-section">
-      <div class="about-section-head">
-        <span class="micro-label">CORE FUNCTIONALITIES</span>
-        <h3>Engineered for Speed, Privacy &amp; Delight</h3>
-      </div>
-
-      <div class="about-grid-3">
-        <article class="neu-card about-card">
-          <h4>1. Zero-Storage Architecture</h4>
-          <p>Files never touch any server or cloud bucket. The lightweight backend handles only tiny JSON signaling &amp; PIN checks; 100% of file bytes flow over DTLS-encrypted WebRTC DataChannels.</p>
-        </article>
-
-        <article class="neu-card about-card">
-          <h4>2. Available Devices + 4-Digit PIN</h4>
-          <p>Discover nearby devices automatically, send a connection request, and confirm the 4-digit PIN shown on the requester's screen. Strict 1-to-1 lock ensures only one device connects at a time, with instant unpair on disconnect.</p>
-        </article>
-
-        <article class="neu-card about-card">
-          <h4>3. Hyper-Speed 8 MB / 64 KB Pipeline</h4>
-          <p>Adaptive 64 KB SCTP chunks, 4 MB double-buffered disk read-ahead, 8 MB high-water backpressure, and 1 MB Android native batching deliver blistering throughput without crashing browser memory.</p>
-        </article>
-
-        <article class="neu-card about-card">
-          <h4>4. Cross-Screen Hold &amp; Drag-to-Edge</h4>
-          <p>Stage photos or files in the local Edge Gallery, hold for 200 ms, and slide toward your aligned screen edge (Left / Right / Top) to animate them flying seamlessly onto the connected device.</p>
-        </article>
-
-        <article class="neu-card about-card">
-          <h4>5. Living Connection &amp; File Animations</h4>
-          <p>Enjoy animated kids pulling wires to snap-connect (and unplug-return on disconnect), Image Sprinkler bursts for photos, 3D unfolding File Flow Open for documents, plus Video &amp; Audio celebrations.</p>
-        </article>
-
-        <article class="neu-card about-card">
-          <h4>6. Permanent Device Name &amp; Auto Cleanup</h4>
-          <p>Save your custom device name once — remembered permanently across restarts. Every received file triggers an instant save and immediately clears all memory buffers and Object URLs.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- Section 4: How It Works -->
-    <section class="about-section">
+    <!-- Section 3: How It Works -->
+    <section class="about-section" data-reveal>
       <div class="neu-card about-steps-card">
         <div class="about-section-head">
           <span class="micro-label">QUICK START</span>
           <h3>Connect &amp; Share in 3 Simple Steps</h3>
         </div>
         <div class="about-steps-row">
-          <div class="about-step">
+          <div class="about-step" data-reveal data-delay="40">
             <span class="about-step-num">01</span>
             <h4>Open &amp; Name Device</h4>
             <p>Open <strong>FileDraggy</strong> on your phone and computer, set your permanent device name, and pick Wi-Fi or Hotspot.</p>
           </div>
-          <div class="about-step">
+          <div class="about-step" data-reveal data-delay="120">
             <span class="about-step-num">02</span>
             <h4>Request &amp; Enter 4-Digit PIN</h4>
             <p>Tap <strong>Request</strong> on the other device in Available Devices, then enter the 4-digit PIN to lock your 1-to-1 encrypted link.</p>
           </div>
-          <div class="about-step">
+          <div class="about-step" data-reveal data-delay="200">
             <span class="about-step-num">03</span>
             <h4>Drag, Drop or Slide Across</h4>
             <p>Drop any file or drag it to the Edge Portal. Watch live MB/s speed and instant automatic saving with 0 KB left in the cloud.</p>
@@ -275,8 +446,8 @@
       </div>
     </section>
 
-    <!-- Section 5: Developer Information -->
-    <section class="about-section">
+    <!-- Section 4: Developer Information -->
+    <section class="about-section" data-reveal>
       <div class="neu-white-card about-dev-card">
         <div class="about-dev-left">
           <span class="about-pill-dark">DEVELOPER INFORMATION</span>
@@ -338,5 +509,21 @@
       <span>FileDraggy by Rohidas Shinfde · Pure WebRTC DataChannels · Zero bytes ever touch cloud or server storage.</span>
     </footer>
   </div>
+
+  <!-- Full-Size App Screenshot Lightbox Modal -->
+  <div id="showcaseLightbox" class="pin-modal hidden" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div class="lightbox-sheet neu-white-card">
+      <div class="lightbox-top">
+        <strong id="lightboxTitle">FileDraggy Preview</strong>
+        <button type="button" id="lightboxCloseBtn" class="btn btn-neu btn-xs">Close ✕</button>
+      </div>
+      <div class="lightbox-img-frame">
+        <img id="lightboxImg" src="" alt="FileDraggy UI Preview" />
+      </div>
+      <p id="lightboxCaption" class="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <script src="/js/about-anim.js" defer></script>
 </body>
 </html>
