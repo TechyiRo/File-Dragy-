@@ -1,8 +1,9 @@
 /* FileDragy Service Worker — Network-first shell caching, never caches signaling or API */
-const CACHE_NAME = 'filedragy-shell-v12';
+const CACHE_NAME = 'filedragy-shell-v13';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
+  '/about.html',
   '/manifest.json',
   '/css/styles.css',
   '/js/app.js',

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#16181d" />
+  <meta name="description" content="Complete guide to FileDraggy — free zero-storage Peer-to-Peer file transfer web app and Android APK. Learn about supported devices, OS, Wi-Fi/Hotspot/Bluetooth connections, core features, and developer info." />
+  <meta name="keywords" content="FileDraggy, File Dragy, peer to peer file transfer, P2P file sharing, Android to PC file transfer, WebRTC file transfer, zero storage file transfer, hotspot file transfer" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://filedragy.vercel.app/about" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="FileDraggy" />
+  <meta property="og:title" content="About FileDraggy — Zero-Storage P2P File Transfer Platform" />
+  <meta property="og:description" content="Everything about FileDraggy: supported OS & devices, Wi-Fi/Hotspot/4G/Bluetooth connectivity, Hyper 8 MB WebRTC pipeline, and developer info." />
+  <meta property="og:url" content="https://filedragy.vercel.app/about" />
+  <meta property="og:image" content="https://filedragy.vercel.app/icons/icon-512.png" />
+  <title>About FileDraggy — Complete App, Devices, OS &amp; Feature Guide</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='100%25' stop-color='%239ca3af'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%2316181d'/%3E%3Cpath d='M32 9L52 20.5V43.5L32 55L12 43.5V20.5L32 9Z' fill='none' stroke='url(%23g)' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M22 44V26.5L34 19.5M22 33.5L34 27V44L44 38.2V26.5L34 20.8' fill='none' stroke='url(%23g)' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="about-body">
+  <div class="app-shell is-revealed about-shell">
+    <!-- Top Neumorphic Header -->
+    <header class="topbar neu-card">
+      <a href="/" class="brand about-brand-link" aria-label="Back to FileDraggy App">
+        <span class="brand-logo">
+          <svg class="nav-fd-svg" viewBox="0 0 240 240" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="abRoof" x1="52" y1="74" x2="176" y2="34" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="100%" stop-color="#cbd5e1" />
+              </linearGradient>
+              <linearGradient id="abBlade" x1="54" y1="184" x2="124" y2="78" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#94a3b8" />
+                <stop offset="100%" stop-color="#ffffff" />
+              </linearGradient>
+            </defs>
+            <path d="M54 104V79C54 67 60 57 70 51L109 27C116 23 125 23 132 27L159 44C144 37 127 40 113 49L72 75C62 82 56 92 54 104Z" fill="url(#abRoof)" />
+            <path d="M126 42C139 36 153 38 164 46L174 53C183 60 188 70 188 82V124C187 104 178 90 163 80L134 61C124 55 113 54 103 58L126 42Z" fill="url(#abBlade)" />
+            <path d="M164 78C179 88 188 103 188 122V131C188 143 182 155 171 162L131 188C124 193 115 193 108 188L96 179C107 177 117 172 126 166L158 145C165 140 169 132 169 123V97C169 89 167 83 164 78Z" fill="url(#abBlade)" />
+            <path d="M54 185V129C54 117 60 107 70 100L123 68V100L81 126C76 129 73 135 73 141V171L54 185Z" fill="url(#abRoof)" />
+            <path d="M96 179V132L145 100V133L118 150V170L96 179Z" fill="url(#abRoof)" opacity="0.92" />
+          </svg>
+        </span>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>FileDraggy</h1>
+            <span class="badge-subtle">INFO &amp; DOCS</span>
+          </div>
+          <p class="brand-subtitle">Zero-Storage P2P File Transfer Platform</p>
+        </div>
+      </a>
+
+      <div class="status-cluster">
+        <a href="/downloads/FileDragy.apk" download="FileDragy.apk" class="btn btn-neu btn-xs">
+          Download Android APK
+        </a>
+        <a href="/" class="btn btn-primary btn-xs">
+          Open Transfer App →
+        </a>
+      </div>
+    </header>
+
+    <!-- Hero Porcelain White Neumorphic Card -->
+    <section class="about-hero neu-white-card">
+      <div class="about-hero-eyebrow">
+        <span class="about-pill-dark">FILEDRAGGY · WEB &amp; ANDROID</span>
+        <span class="about-pill-soft">0 KB Server Storage · 100% Free</span>
+      </div>
+      <h2 class="about-hero-title">Direct, Encrypted File Transfer Between Every Device.</h2>
+      <p class="about-hero-desc">
+        <strong>FileDraggy</strong> lets you stream photos, videos, documents, ZIPs, and APKs directly between your mobile phone and desktop computer using encrypted <strong>WebRTC DataChannels</strong>. No accounts, no file-size limits, and zero bytes ever stored on any cloud server.
+      </p>
+
+      <div class="about-hero-actions">
+        <a href="/" class="btn btn-primary btn-lg">Start Transferring Now</a>
+        <a href="/downloads/FileDragy.apk" download="FileDragy.apk" class="btn btn-neu btn-lg">Download Android App (.apk)</a>
+      </div>
+
+      <div class="about-stats-row">
+        <div class="about-stat-well">
+          <span class="about-stat-val">0 KB</span>
+          <span class="about-stat-lbl">Cloud Storage</span>
+        </div>
+        <div class="about-stat-well">
+          <span class="about-stat-val">8 MB</span>
+          <span class="about-stat-lbl">Hyper SCTP Pipe</span>
+        </div>
+        <div class="about-stat-well">
+          <span class="about-stat-val">1-to-1</span>
+          <span class="about-stat-lbl">4-Digit PIN Lock</span>
+        </div>
+        <div class="about-stat-well">
+          <span class="about-stat-val">DTLS</span>
+          <span class="about-stat-lbl">End-to-End Encrypted</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: Connection & Network Support -->
+    <section class="about-section">
+      <div class="about-section-head">
+        <span class="micro-label">CONNECTIVITY</span>
+        <h3>All Supported Connection Modes</h3>
+        <p class="about-section-sub">Whether you are on the same router, offline mobile hotspot, office VPN, or separate cellular networks, FileDraggy adapts automatically.</p>
+      </div>
+
+      <div class="about-grid-4">
+        <article class="neu-card about-card">
+          <div class="about-card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+          </div>
+          <h4>Wi-Fi / Same Network</h4>
+          <p>Automatically discovers all open FileDraggy devices on your Wi-Fi network in the Available Devices radar for instant 1-tap PIN pairing at full LAN speed.</p>
+          <span class="about-tag">Auto Radar · LAN Speed</span>
+        </article>
+
+        <article class="neu-card about-card">
+          <div class="about-card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>
+          </div>
+          <h4>Mobile Hotspot (Zero-Internet)</h4>
+          <p>Includes an embedded RFC 5766 Local TURN Relay inside the Android APK and local Node server (port 3000 TCP) so Hotspot transfers work even with Windows Firewall on.</p>
+          <span class="about-tag">Embedded Local TURN</span>
+        </article>
+
+        <article class="neu-card about-card">
+          <div class="about-card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          </div>
+          <h4>4G / 5G, Office Wi-Fi &amp; VPN</h4>
+          <p>Global STUN + port-443 TCP/TLS TURN relay punches through Carrier-Grade Symmetric NAT, AP Isolation, and corporate VPN firewalls seamlessly.</p>
+          <span class="about-tag">Port 443 TLS Relay</span>
+        </article>
+
+        <article class="neu-card about-card">
+          <div class="about-card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg>
+          </div>
+          <h4>Bluetooth (Android App)</h4>
+          <p>Inside the native Android APK, scan paired Bluetooth devices via Android BluetoothAdapter and trigger instant system Bluetooth file sharing as an offline fallback.</p>
+          <span class="about-tag">Native Android Bridge</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 2: Supported Devices & Operating Systems -->
+    <section class="about-section">
+      <div class="neu-white-card about-os-panel">
+        <div class="about-section-head">
+          <span class="micro-label">COMPATIBILITY</span>
+          <h3>Supported Devices &amp; Operating Systems</h3>
+          <p class="about-section-sub">Runs natively as an Android APK and in every modern browser with zero plugin installation.</p>
+        </div>
+
+        <div class="about-os-grid">
+          <div class="about-os-item">
+            <div class="about-os-top">
+              <strong>Android (Phones &amp; Tablets)</strong>
+              <span class="about-pill-dark">Native APK + Web</span>
+            </div>
+            <ul>
+              <li>Android 8.0+ supported via <code>FileDragy.apk</code> (~4.9 MB)</li>
+              <li>Saves directly to <code>Downloads/FileDragy</code> via MediaStore API (1 MB batched JNI writes)</li>
+              <li>Permanent device name stored in native Android <code>SharedPreferences</code></li>
+              <li>Built-in local TURN relay &amp; native Bluetooth paired-device scanner</li>
+            </ul>
+          </div>
+
+          <div class="about-os-item">
+            <div class="about-os-top">
+              <strong>Windows (10 &amp; 11)</strong>
+              <span class="about-pill-dark">Chrome · Edge · Firefox</span>
+            </div>
+            <ul>
+              <li>Full-window drag &amp; drop + click-to-browse multi-file streaming</li>
+              <li>Cross-Screen Hold &amp; Drag-to-Edge portal sync with mobile</li>
+              <li>Optional local Node.js server (<code>npm start</code>) for 100% offline LAN/Hotspot transfers</li>
+            </ul>
+          </div>
+
+          <div class="about-os-item">
+            <div class="about-os-top">
+              <strong>macOS &amp; Linux</strong>
+              <span class="about-pill-dark">Chrome · Safari · Brave</span>
+            </div>
+            <ul>
+              <li>Instant browser-to-browser &amp; browser-to-Android pairing</li>
+              <li>Hardware-accelerated 60fps Neumorphism UI from 1280px to 4K displays</li>
+              <li>Automatic download trigger with immediate RAM buffer cleanup</li>
+            </ul>
+          </div>
+
+          <div class="about-os-item">
+            <div class="about-os-top">
+              <strong>iPhone &amp; iPad (iOS / iPadOS)</strong>
+              <span class="about-pill-dark">Safari · Chrome</span>
+            </div>
+            <ul>
+              <li>Mobile-first responsive layout (320px+ screens, safe-area aware)</li>
+              <li>Tap-to-select photos/videos + Edge Gallery local previews</li>
+              <li>4-digit PIN 1-to-1 pairing with live transfer progress &amp; speed</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Core Functionalities -->
+    <section class="about-section">
+      <div class="about-section-head">
+        <span class="micro-label">CORE FUNCTIONALITIES</span>
+        <h3>Engineered for Speed, Privacy &amp; Delight</h3>
+      </div>
+
+      <div class="about-grid-3">
+        <article class="neu-card about-card">
+          <h4>1. Zero-Storage Architecture</h4>
+          <p>Files never touch any server or cloud bucket. The lightweight backend handles only tiny JSON signaling &amp; PIN checks; 100% of file bytes flow over DTLS-encrypted WebRTC DataChannels.</p>
+        </article>
+
+        <article class="neu-card about-card">
+          <h4>2. Available Devices + 4-Digit PIN</h4>
+          <p>Discover nearby devices automatically, send a connection request, and confirm the 4-digit PIN shown on the requester's screen. Strict 1-to-1 lock ensures only one device connects at a time, with instant unpair on disconnect.</p>
+        </article>
+
+        <article class="neu-card about-card">
+          <h4>3. Hyper-Speed 8 MB / 64 KB Pipeline</h4>
+          <p>Adaptive 64 KB SCTP chunks, 4 MB double-buffered disk read-ahead, 8 MB high-water backpressure, and 1 MB Android native batching deliver blistering throughput without crashing browser memory.</p>
+        </article>
+
+        <article class="neu-card about-card">
+          <h4>4. Cross-Screen Hold &amp; Drag-to-Edge</h4>
+          <p>Stage photos or files in the local Edge Gallery, hold for 200 ms, and slide toward your aligned screen edge (Left / Right / Top) to animate them flying seamlessly onto the connected device.</p>
+        </article>
+
+        <article class="neu-card about-card">
+          <h4>5. Living Connection &amp; File Animations</h4>
+          <p>Enjoy animated kids pulling wires to snap-connect (and unplug-return on disconnect), Image Sprinkler bursts for photos, 3D unfolding File Flow Open for documents, plus Video &amp; Audio celebrations.</p>
+        </article>
+
+        <article class="neu-card about-card">
+          <h4>6. Permanent Device Name &amp; Auto Cleanup</h4>
+          <p>Save your custom device name once — remembered permanently across restarts. Every received file triggers an instant save and immediately clears all memory buffers and Object URLs.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 4: How It Works -->
+    <section class="about-section">
+      <div class="neu-card about-steps-card">
+        <div class="about-section-head">
+          <span class="micro-label">QUICK START</span>
+          <h3>Connect &amp; Share in 3 Simple Steps</h3>
+        </div>
+        <div class="about-steps-row">
+          <div class="about-step">
+            <span class="about-step-num">01</span>
+            <h4>Open &amp; Name Device</h4>
+            <p>Open <strong>FileDraggy</strong> on your phone and computer, set your permanent device name, and pick Wi-Fi or Hotspot.</p>
+          </div>
+          <div class="about-step">
+            <span class="about-step-num">02</span>
+            <h4>Request &amp; Enter 4-Digit PIN</h4>
+            <p>Tap <strong>Request</strong> on the other device in Available Devices, then enter the 4-digit PIN to lock your 1-to-1 encrypted link.</p>
+          </div>
+          <div class="about-step">
+            <span class="about-step-num">03</span>
+            <h4>Drag, Drop or Slide Across</h4>
+            <p>Drop any file or drag it to the Edge Portal. Watch live MB/s speed and instant automatic saving with 0 KB left in the cloud.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Developer Information -->
+    <section class="about-section">
+      <div class="neu-white-card about-dev-card">
+        <div class="about-dev-left">
+          <span class="about-pill-dark">DEVELOPER INFORMATION</span>
+          <h3>Built by Rohidas Shinfde</h3>
+          <p>
+            <strong>FileDraggy</strong> is designed and engineered by <strong>Rohidas Shinfde</strong> with a focus on privacy-first networking, zero-storage WebRTC engineering, and tactile White &amp; Black Soft-UI Neumorphism across web and Android.
+          </p>
+          <div class="about-dev-stack">
+            <span class="about-pill-soft">Node.js &amp; Express</span>
+            <span class="about-pill-soft">WebRTC DataChannels</span>
+            <span class="about-pill-soft">WebSocket &amp; Vercel Cache</span>
+            <span class="about-pill-soft">Capacitor Android (Java)</span>
+            <span class="about-pill-soft">RFC 5766 Local TURN</span>
+          </div>
+        </div>
+
+        <div class="about-dev-right">
+          <div class="about-dev-meta-well">
+            <div class="about-dev-row">
+              <span>Website Name</span>
+              <strong>FileDraggy</strong>
+            </div>
+            <div class="about-dev-row">
+              <span>Developer Name</span>
+              <strong>Rohidas Shinfde</strong>
+            </div>
+            <div class="about-dev-row">
+              <span>Email</span>
+              <a href="mailto:windowsrohya@gmail.com">windowsrohya@gmail.com</a>
+            </div>
+            <div class="about-dev-row">
+              <span>Contact</span>
+              <a href="tel:+919922466579">+91 9922466579</a>
+            </div>
+            <div class="about-dev-row">
+              <span>Live URL</span>
+              <a href="https://filedragy.vercel.app" target="_blank" rel="noopener">filedragy.vercel.app</a>
+            </div>
+            <div class="about-dev-row">
+              <span>Source Code</span>
+              <a href="https://github.com/TechyiRo/File-Dragy-" target="_blank" rel="noopener">github.com/TechyiRo/File-Dragy-</a>
+            </div>
+            <div class="about-dev-row">
+              <span>Privacy Model</span>
+              <strong>Zero Server Storage (DTLS P2P)</strong>
+            </div>
+          </div>
+
+          <div class="about-dev-actions">
+            <a href="/" class="btn btn-primary btn-sm">Launch FileDraggy</a>
+            <a href="mailto:windowsrohya@gmail.com" class="btn btn-neu btn-sm">Email Developer</a>
+            <a href="https://github.com/TechyiRo/File-Dragy-" target="_blank" rel="noopener" class="btn btn-neu btn-sm">GitHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>FileDraggy by Rohidas Shinfde · Pure WebRTC DataChannels · Zero bytes ever touch cloud or server storage.</span>
+    </footer>
+  </div>
+</body>
+</html>

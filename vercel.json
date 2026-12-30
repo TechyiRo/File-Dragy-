@@ -28,6 +28,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/((?!api/|css/|js/|vendor/|icons/|downloads/|manifest\\.json|sw\\.js|robots\\.txt|sitemap\\.xml).*)", "destination": "/index.html" }
+    { "source": "/about", "destination": "/about.html" },
+    { "source": "/((?!api/|css/|js/|vendor/|icons/|downloads/|about(?:\\.html)?|manifest\\.json|sw\\.js|robots\\.txt|sitemap\\.xml).*)", "destination": "/index.html" }
   ]
 }
