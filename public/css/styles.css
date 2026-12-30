@@ -4739,3 +4739,70 @@ a.btn {
   stroke-dashoffset: 0;
   opacity: 1;
 }
+
+/* Reverse Disconnect Animation (Unplug & Return to Each Device) */
+.kw-screen-off {
+  opacity: 0.9;
+  animation: kwScreenOff 0.4s ease-out 0.12s forwards;
+}
+
+@keyframes kwScreenOff {
+  0%   { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+.kw-wire-retract {
+  stroke-dasharray: 160;
+  stroke-dashoffset: 0;
+  animation: kwWireRetract 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+}
+
+@keyframes kwWireRetract {
+  0%   { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 160; }
+}
+
+.kw-boy-return {
+  transform: translate3d(0, 0, 0);
+  animation: kwBoyReturn 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+}
+
+@keyframes kwBoyReturn {
+  0%   { transform: translate3d(0, 0, 0); }
+  25%  { transform: translate3d(-18px, -2px, 0); }
+  50%  { transform: translate3d(-42px, 0, 0); }
+  75%  { transform: translate3d(-66px, -2px, 0); }
+  100% { transform: translate3d(-84px, 0, 0); }
+}
+
+.kw-girl-return {
+  transform: translate3d(0, 0, 0);
+  animation: kwGirlReturn 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+}
+
+@keyframes kwGirlReturn {
+  0%   { transform: translate3d(0, 0, 0); }
+  25%  { transform: translate3d(18px, -2px, 0); }
+  50%  { transform: translate3d(42px, 0, 0); }
+  75%  { transform: translate3d(66px, -2px, 0); }
+  100% { transform: translate3d(84px, 0, 0); }
+}
+
+.kw-unplug-burst {
+  opacity: 0;
+  animation: kwUnplugPop 0.6s ease-out 0.05s forwards;
+}
+
+@keyframes kwUnplugPop {
+  0%   { opacity: 0; transform: translate(170px, 76px) scale(0.45); }
+  25%  { opacity: 1; transform: translate(170px, 76px) scale(1.1); }
+  100% { opacity: 0; transform: translate(170px, 76px) scale(1.6); }
+}
+
+.disconnect-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f43f5e;
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.85);
+}

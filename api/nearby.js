@@ -513,6 +513,33 @@ module.exports = async function handler(req, res) {
         return;
       }
 
+      case 'unpair': {
+        const selfDev = await store.get(`dev:${netId}:${clientId}`);
+        const peerId = sanitizeId(body.peerId) || sanitizeId(selfDev?.pairedWith || '');
+        const ops = [];
+
+        if (isDeviceAlive(selfDev, now)) {
+          ops.push(
+            store.set(`dev:${netId}:${clientId}`, { ...selfDev, busy: false, pairedWith: '', lastSeen: now }, CACHE_TTL_SEC)
+          );
+        }
+        ops.push(store.del(`req:${clientId}`), store.del(`reqout:${clientId}`));
+
+        if (peerId && peerId !== clientId) {
+          const peerDev = await store.get(`dev:${netId}:${peerId}`);
+          if (isDeviceAlive(peerDev, now) && (!peerDev.pairedWith || peerDev.pairedWith === clientId)) {
+            ops.push(
+              store.set(`dev:${netId}:${peerId}`, { ...peerDev, busy: false, pairedWith: '', lastSeen: now }, CACHE_TTL_SEC)
+            );
+          }
+          ops.push(store.del(`req:${peerId}`), store.del(`reqout:${peerId}`));
+        }
+
+        await Promise.all(ops);
+        res.status(200).json({ ok: true });
+        return;
+      }
+
       case 'leave': {
         await Promise.all([
           store.del(`dev:${netId}:${clientId}`),

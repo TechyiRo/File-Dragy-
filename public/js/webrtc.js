@@ -378,6 +378,20 @@ export class P2PFileTransfer {
   }
 
   /**
+   * Notifies the connected peer over the DataChannel right before disconnecting
+   * so the other device unlocks immediately (0ms wait) and plays disconnect animation.
+   */
+  notifyPeerDisconnect() {
+    if (this.dc && this.dc.readyState === 'open') {
+      try {
+        this.dc.send(JSON.stringify({ type: 'peer-disconnect' }));
+      } catch {
+        // Ignore send errors on closing channel
+      }
+    }
+  }
+
+  /**
    * Sends a lightweight JSON UI sync event (edge-align, edge-hover, edge-release, transfer-start)
    * directly over the WebRTC DataChannel with zero server involvement.
    */
@@ -687,6 +701,12 @@ export class P2PFileTransfer {
         if (this.activeReceive && this.activeReceive.id === msg.id) {
           this.finalizeReceive(this.activeReceive);
         }
+        break;
+      }
+
+      case 'peer-disconnect': {
+        this.resetPeerConnection();
+        this.onStateChange?.('waiting');
         break;
       }
 

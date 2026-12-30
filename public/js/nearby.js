@@ -128,6 +128,39 @@ export class NearbyDiscoveryClient {
     }
   }
 
+  async notifyDisconnect(peerId = '') {
+    const targetPeer = String(peerId || this.pairedWith || '');
+    this.busy = false;
+    this.pairedWith = '';
+    this.activeOutgoing = null;
+    this.activeIncoming = null;
+
+    if (this.signaling.mode === 'ws') {
+      this.sendWsPresence();
+      return;
+    }
+
+    try {
+      await fetch(this.getApiEndpoint(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'unpair',
+          clientId: this.clientId,
+          peerId: targetPeer,
+        }),
+        cache: 'no-store',
+      });
+    } catch {
+      // Ignore transient network error
+    }
+
+    if (this.running) {
+      clearTimeout(this.pollTimer);
+      this.pollOnce();
+    }
+  }
+
   sendWsPresence() {
     if (this.signaling.mode !== 'ws') return;
     this.signaling.send({

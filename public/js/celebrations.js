@@ -214,6 +214,119 @@ export function playConnectionVibe({ peerName = 'Peer Device', deviceName = 'Thi
 }
 
 /**
+ * Plays the reverse animated Disconnect Vibe where the little boy and
+ * little girl unplug the cables in the center and pull their wires back
+ * to their own devices (Phone <- Boy | Girl -> Laptop).
+ */
+export function playDisconnectVibe({ peerName = 'Peer Device', deviceName = 'This Device' } = {}) {
+  if (typeof document === 'undefined') return;
+
+  if (typeof navigator.vibrate === 'function') {
+    navigator.vibrate([25, 30, 18]);
+  }
+  playSynthChime([523.25, 349.23], 0.24, 0.045);
+
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const existing = document.querySelector('.connect-vibe-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.className = `connect-vibe-overlay is-disconnecting${reduced ? ' is-reduced' : ''}`;
+  overlay.setAttribute('aria-hidden', 'true');
+
+  overlay.innerHTML = `
+    <div class="connect-vibe-stage">
+      <div class="connect-vibe-card connect-kids-card">
+        <div class="kids-wire-scene">
+          <svg class="kids-wire-svg" viewBox="0 0 340 124" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="16" y1="106" x2="324" y2="106" stroke="rgba(18,20,24,0.14)" stroke-width="2" stroke-linecap="round" />
+
+            <!-- Left Device (Phone) -->
+            <g class="kw-device kw-device-left">
+              <rect x="10" y="56" width="24" height="44" rx="5" fill="#16181d" />
+              <rect x="13" y="61" width="18" height="31" rx="2.5" fill="#ebeef3" />
+              <circle cx="22" cy="96" r="1.6" fill="#ebeef3" />
+              <rect class="kw-screen-off" x="13" y="61" width="18" height="31" rx="2.5" fill="#34d399" />
+            </g>
+
+            <!-- Right Device (Laptop) -->
+            <g class="kw-device kw-device-right">
+              <rect x="298" y="62" width="32" height="26" rx="4" fill="#16181d" />
+              <rect x="301" y="65" width="26" height="20" rx="2" fill="#ebeef3" />
+              <rect class="kw-screen-off" x="301" y="65" width="26" height="20" rx="2" fill="#34d399" />
+              <path d="M293 90H335L332 96H296L293 90Z" fill="#16181d" />
+            </g>
+
+            <!-- Wires retracting back toward each device -->
+            <path class="kw-wire-retract" d="M34 80 C 74 80, 96 86, 162 76" stroke="#16181d" stroke-width="4" stroke-linecap="round" />
+            <path class="kw-wire-retract" d="M298 80 C 260 80, 240 86, 178 76" stroke="#16181d" stroke-width="4" stroke-linecap="round" />
+
+            <!-- Little Boy pulling left plug back to Phone -->
+            <g class="kw-kid kw-boy-return">
+              <rect x="152" y="70" width="12" height="12" rx="2.5" fill="#16181d" />
+              <line x1="164" y1="73.5" x2="169" y2="73.5" stroke="#16181d" stroke-width="2.2" stroke-linecap="round" />
+              <line x1="164" y1="78.5" x2="169" y2="78.5" stroke="#16181d" stroke-width="2.2" stroke-linecap="round" />
+              <g class="kw-kid-body">
+                <path class="kw-leg kw-leg-a" d="M132 88 L125 104" stroke="#16181d" stroke-width="3.4" stroke-linecap="round" />
+                <path class="kw-leg kw-leg-b" d="M137 88 L143 104" stroke="#16181d" stroke-width="3.4" stroke-linecap="round" />
+                <rect x="126" y="65" width="17" height="24" rx="7" fill="#16181d" />
+                <path d="M140 72 L153 75" stroke="#16181d" stroke-width="3.2" stroke-linecap="round" />
+                <path d="M138 77 L153 78" stroke="#2c313d" stroke-width="2.8" stroke-linecap="round" />
+                <circle cx="134" cy="52" r="10.5" fill="#ffffff" stroke="#16181d" stroke-width="2.6" />
+                <path d="M124 49 C125 40, 142 39, 145 48 L148 49" fill="#16181d" />
+                <circle cx="138" cy="52" r="1.4" fill="#16181d" />
+                <path d="M136 57.5 Q138.5 56 141 57.5" stroke="#16181d" stroke-width="1.5" stroke-linecap="round" fill="none" />
+              </g>
+            </g>
+
+            <!-- Little Girl pulling right socket back to Laptop -->
+            <g class="kw-kid kw-girl-return">
+              <rect x="175" y="70" width="12" height="12" rx="2.5" fill="#16181d" />
+              <rect x="171" y="72.5" width="5" height="7" rx="1.2" fill="#f43f5e" />
+              <g class="kw-kid-body">
+                <path class="kw-leg kw-leg-a" d="M204 89 L198 104" stroke="#16181d" stroke-width="3.2" stroke-linecap="round" />
+                <path class="kw-leg kw-leg-b" d="M209 89 L215 104" stroke="#16181d" stroke-width="3.2" stroke-linecap="round" />
+                <path d="M201 66 H212 L218 90 H195 L201 66 Z" fill="#16181d" stroke="#16181d" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M201 72 L187 75" stroke="#16181d" stroke-width="3.2" stroke-linecap="round" />
+                <path d="M203 77 L187 78" stroke="#2c313d" stroke-width="2.8" stroke-linecap="round" />
+                <circle cx="218" cy="48" r="5" fill="#16181d" />
+                <circle cx="195" cy="48" r="4.2" fill="#16181d" />
+                <circle cx="206.5" cy="52" r="10.5" fill="#ffffff" stroke="#16181d" stroke-width="2.6" />
+                <path d="M196 50 C197 40, 216 40, 217 50 C212 46, 201 46, 196 50 Z" fill="#16181d" />
+                <circle cx="215" cy="44" r="2.2" fill="#f43f5e" />
+                <circle cx="202.5" cy="52" r="1.4" fill="#16181d" />
+                <path d="M200 57.5 Q202.5 56 205 57.5" stroke="#16181d" stroke-width="1.5" stroke-linecap="round" fill="none" />
+              </g>
+            </g>
+
+            <!-- Unplug pop burst in center -->
+            <g class="kw-unplug-burst" transform="translate(170, 76)">
+              <circle cx="0" cy="0" r="8" stroke="#f43f5e" stroke-width="2.4" fill="none" />
+              <line x1="-10" y1="-10" x2="-16" y2="-16" stroke="#f43f5e" stroke-width="2.2" stroke-linecap="round" />
+              <line x1="10" y1="-10" x2="16" y2="-16" stroke="#f43f5e" stroke-width="2.2" stroke-linecap="round" />
+              <line x1="-10" y1="10" x2="-16" y2="16" stroke="#16181d" stroke-width="2.2" stroke-linecap="round" />
+              <line x1="10" y1="10" x2="16" y2="16" stroke="#16181d" stroke-width="2.2" stroke-linecap="round" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="connect-vibe-pill connect-vibe-pill-unplug">
+          <i class="disconnect-dot"></i>
+          <span>DISCONNECTED · READY</span>
+        </div>
+        <div class="connect-vibe-names">${escapeText(deviceName)} ✕ ${escapeText(peerName)}</div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+  setTimeout(() => {
+    overlay.classList.add('is-fading');
+    setTimeout(() => overlay.remove(), 380);
+  }, reduced ? 1000 : 1900);
+}
+
+/**
  * Plays a file-type-aware celebration animation when a file finishes sending or receiving:
  * - Image -> Image Sprinkler (fluttering photo frames + sparkles + optional thumbnail preview)
  * - File / Doc -> File Flow Open (3D unfolding pages flowing open)

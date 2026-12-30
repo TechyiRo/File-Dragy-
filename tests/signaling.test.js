@@ -496,6 +496,14 @@ async function runTests() {
     assert.strictEqual(nBlocked.payload.ok, false);
     assert.strictEqual(nBlocked.payload.code, 'TARGET_BUSY');
 
+    // Unpair immediately unlocks BOTH devices so neither stays stuck as Busy
+    await invokeNearby('POST', '/api/nearby', { action: 'unpair', clientId: 'mob-1', peerId: 'pc-1' });
+    const nAfterUnpair = await invokeNearby('GET', '/api/nearby?clientId=tab-1&deviceName=Tablet&deviceKind=mobile&mode=wifi');
+    const pcAfterUnpair = nAfterUnpair.payload.devices.find((d) => d.clientId === 'pc-1');
+    const mobAfterUnpair = nAfterUnpair.payload.devices.find((d) => d.clientId === 'mob-1');
+    assert.strictEqual(pcAfterUnpair.busy, false);
+    assert.strictEqual(mobAfterUnpair.busy, false);
+
     // 7. Test Local WebSocket Nearby Discovery, PIN Request & 1-to-1 Lock
     const wsA = await connectWs(baseWs);
     const wsB = await connectWs(baseWs);

@@ -3,7 +3,7 @@ import { P2PFileTransfer } from './webrtc.js';
 import { EdgeTransferController } from './edge-transfer.js';
 import { NearbyDiscoveryClient } from './nearby.js';
 import { playIntroSplash } from './intro.js';
-import { playConnectionVibe, playTransferCelebration } from './celebrations.js';
+import { playConnectionVibe, playDisconnectVibe, playTransferCelebration } from './celebrations.js';
 import {
   generateRoomCode,
   createTransferId,
@@ -164,6 +164,7 @@ const state = {
   roomCode: '',
   deviceName: getSavedDeviceName(),
   peerDeviceName: 'Peer Device',
+  peerClientId: '',
   connectionState: 'waiting', // waiting | pairing | connected | disconnected
   lanOrigins: [],
   selectedShareOrigin: window.location.origin,
@@ -775,9 +776,10 @@ nearby = new NearbyDiscoveryClient({
     el.pinVerifyError.classList.remove('hidden');
     el.pinVerifyInput.select();
   },
-  onPairApproved: ({ roomCode, peerName }) => {
+  onPairApproved: ({ roomCode, peerId, peerName }) => {
     hidePinSentModal();
     hidePinIncomingModal();
+    state.peerClientId = peerId || '';
     state.peerDeviceName = peerName || 'Peer Device';
     showToast(`PIN verified! Connecting 1-to-1 with ${state.peerDeviceName}…`, 'success');
     joinRoom(roomCode, false, 'pairing');
@@ -796,14 +798,23 @@ const p2p = new P2PFileTransfer({
     const wasConnected = state.connectionState === 'connected';
     setConnectionState(nextState);
     signaling.setP2pConnected(nextState === 'connected');
-    nearby?.setBusy(nextState === 'connected', state.peerDeviceName);
     if (nextState === 'connected') {
+      nearby?.setBusy(true, state.peerClientId);
       if (!wasConnected) {
         playConnectionVibe({ peerName: state.peerDeviceName, deviceName: state.deviceName });
       }
       showToast(`Connected P2P to ${state.peerDeviceName}!`, 'success');
       edgeController?.onPeerConnected(state.peerDeviceName, p2p.role === 'initiator');
     } else if (nextState === 'waiting' || nextState === 'disconnected') {
+      if (wasConnected) {
+        const oldPeerId = state.peerClientId;
+        const oldPeerName = state.peerDeviceName;
+        state.peerClientId = '';
+        playDisconnectVibe({ peerName: oldPeerName, deviceName: state.deviceName });
+        nearby?.notifyDisconnect(oldPeerId);
+      } else {
+        nearby?.setBusy(false, '');
+      }
       edgeController?.onPeerDisconnected();
     }
   },
@@ -1042,9 +1053,19 @@ el.joinRoomInput?.addEventListener('input', (e) => {
 });
 
 el.disconnectPeerBtn.addEventListener('click', () => {
+  const wasConnected = state.connectionState === 'connected' || p2p.isConnected();
+  const oldPeerId = state.peerClientId;
+  const oldPeerName = state.peerDeviceName;
+  state.peerClientId = '';
+
+  p2p.notifyPeerDisconnect();
   signaling.send({ type: 'leave' });
+  nearby?.notifyDisconnect(oldPeerId);
+  if (wasConnected) {
+    playDisconnectVibe({ peerName: oldPeerName, deviceName: state.deviceName });
+  }
   joinRoom(generateRoomCode());
-  showToast('Disconnected and created a fresh room.', 'info');
+  showToast('Disconnected. Both devices are now available to pair again.', 'info');
 });
 
 el.togglePairingBtn.addEventListener('click', () => {
