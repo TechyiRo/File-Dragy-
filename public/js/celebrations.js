@@ -101,100 +101,9 @@ export function playConnectionVibe({ peerName = 'Peer Device', deviceName = 'Thi
       <span class="connect-wave w2"></span>
       <span class="connect-wave w3"></span>
 
-      <div class="connect-vibe-card connect-kids-card">
-        <div class="kids-wire-scene">
-          <svg class="kids-wire-svg" viewBox="0 0 340 124" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <!-- Subtle ground line -->
-            <line x1="16" y1="106" x2="324" y2="106" stroke="rgba(18,20,24,0.14)" stroke-width="2" stroke-linecap="round" />
-
-            <!-- Left Device (Phone) -->
-            <g class="kw-device kw-device-left">
-              <rect x="10" y="56" width="24" height="44" rx="5" fill="#16181d" />
-              <rect x="13" y="61" width="18" height="31" rx="2.5" fill="#ebeef3" />
-              <circle cx="22" cy="96" r="1.6" fill="#ebeef3" />
-              <rect class="kw-screen-glow" x="13" y="61" width="18" height="31" rx="2.5" fill="#34d399" />
-            </g>
-
-            <!-- Right Device (Laptop) -->
-            <g class="kw-device kw-device-right">
-              <rect x="298" y="62" width="32" height="26" rx="4" fill="#16181d" />
-              <rect x="301" y="65" width="26" height="20" rx="2" fill="#ebeef3" />
-              <rect class="kw-screen-glow" x="301" y="65" width="26" height="20" rx="2" fill="#34d399" />
-              <path d="M293 90H335L332 96H296L293 90Z" fill="#16181d" />
-            </g>
-
-            <!-- Left Wire (stretches from Phone to Center Plug) -->
-            <path class="kw-wire kw-wire-left" d="M34 80 C 74 80, 96 86, 162 76" stroke="#16181d" stroke-width="4" stroke-linecap="round" />
-            <path class="kw-wire-energy kw-energy-left" d="M34 80 C 74 80, 96 86, 162 76" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" />
-
-            <!-- Right Wire (stretches from Laptop to Center Plug) -->
-            <path class="kw-wire kw-wire-right" d="M298 80 C 260 80, 240 86, 178 76" stroke="#16181d" stroke-width="4" stroke-linecap="round" />
-            <path class="kw-wire-energy kw-energy-right" d="M298 80 C 260 80, 240 86, 178 76" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" />
-
-            <!-- Cute Little Boy (Left) pulling left plug to center -->
-            <g class="kw-kid kw-boy">
-              <!-- Plug held by boy -->
-              <rect x="152" y="70" width="12" height="12" rx="2.5" fill="#16181d" />
-              <line x1="164" y1="73.5" x2="169" y2="73.5" stroke="#16181d" stroke-width="2.2" stroke-linecap="round" />
-              <line x1="164" y1="78.5" x2="169" y2="78.5" stroke="#16181d" stroke-width="2.2" stroke-linecap="round" />
-              <!-- Boy body & head -->
-              <g class="kw-kid-body">
-                <!-- Legs (stepping animation) -->
-                <path class="kw-leg kw-leg-a" d="M132 88 L125 104" stroke="#16181d" stroke-width="3.4" stroke-linecap="round" />
-                <path class="kw-leg kw-leg-b" d="M137 88 L143 104" stroke="#16181d" stroke-width="3.4" stroke-linecap="round" />
-                <!-- Hoodie torso -->
-                <rect x="126" y="65" width="17" height="24" rx="7" fill="#16181d" />
-                <!-- Arms reaching forward to hold plug -->
-                <path d="M140 72 L153 75" stroke="#16181d" stroke-width="3.2" stroke-linecap="round" />
-                <path d="M138 77 L153 78" stroke="#2c313d" stroke-width="2.8" stroke-linecap="round" />
-                <!-- Head + cute cap/hair -->
-                <circle cx="134" cy="52" r="10.5" fill="#ffffff" stroke="#16181d" stroke-width="2.6" />
-                <path d="M124 49 C125 40, 142 39, 145 48 L148 49" fill="#16181d" />
-                <circle cx="138" cy="52" r="1.4" fill="#16181d" />
-                <path d="M136 56.5 Q138.5 58.5 141 56.5" stroke="#16181d" stroke-width="1.5" stroke-linecap="round" fill="none" />
-              </g>
-            </g>
-
-            <!-- Cute Little Girl (Right) pulling right plug to center -->
-            <g class="kw-kid kw-girl">
-              <!-- Socket plug held by girl -->
-              <rect x="175" y="70" width="12" height="12" rx="2.5" fill="#16181d" />
-              <rect x="171" y="72.5" width="5" height="7" rx="1.2" fill="#34d399" />
-              <!-- Girl body & head -->
-              <g class="kw-kid-body">
-                <!-- Legs (stepping animation) -->
-                <path class="kw-leg kw-leg-a" d="M204 89 L198 104" stroke="#16181d" stroke-width="3.2" stroke-linecap="round" />
-                <path class="kw-leg kw-leg-b" d="M209 89 L215 104" stroke="#16181d" stroke-width="3.2" stroke-linecap="round" />
-                <!-- Cute A-line dress -->
-                <path d="M201 66 H212 L218 90 H195 L201 66 Z" fill="#16181d" stroke="#16181d" stroke-width="1.5" stroke-linejoin="round" />
-                <!-- Arms reaching forward to hold socket -->
-                <path d="M201 72 L187 75" stroke="#16181d" stroke-width="3.2" stroke-linecap="round" />
-                <path d="M203 77 L187 78" stroke="#2c313d" stroke-width="2.8" stroke-linecap="round" />
-                <!-- Twin pigtails + hair + head -->
-                <circle cx="218" cy="48" r="5" fill="#16181d" />
-                <circle cx="195" cy="48" r="4.2" fill="#16181d" />
-                <circle cx="206.5" cy="52" r="10.5" fill="#ffffff" stroke="#16181d" stroke-width="2.6" />
-                <path d="M196 50 C197 40, 216 40, 217 50 C212 46, 201 46, 196 50 Z" fill="#16181d" />
-                <!-- Hair bow -->
-                <circle cx="215" cy="44" r="2.2" fill="#34d399" />
-                <!-- Cute eye & smile -->
-                <circle cx="202.5" cy="52" r="1.4" fill="#16181d" />
-                <path d="M200 56.5 Q202.5 58.5 205 56.5" stroke="#16181d" stroke-width="1.5" stroke-linecap="round" fill="none" />
-              </g>
-            </g>
-
-            <!-- Center Connection Spark Burst (triggers right when wires snap together!) -->
-            <g class="kw-spark-burst" transform="translate(170, 76)">
-              <circle class="kw-spark-ring" cx="0" cy="0" r="10" stroke="#34d399" stroke-width="2.6" fill="none" />
-              <circle class="kw-spark-core" cx="0" cy="0" r="5" fill="#34d399" />
-              <line class="kw-ray" x1="0" y1="-12" x2="0" y2="-22" stroke="#16181d" stroke-width="2.4" stroke-linecap="round" />
-              <line class="kw-ray" x1="0" y1="12" x2="0" y2="22" stroke="#16181d" stroke-width="2.4" stroke-linecap="round" />
-              <line class="kw-ray" x1="-10" y1="-10" x2="-18" y2="-18" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" />
-              <line class="kw-ray" x1="10" y1="-10" x2="18" y2="-18" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" />
-              <line class="kw-ray" x1="-10" y1="10" x2="-18" y2="18" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" />
-              <line class="kw-ray" x1="10" y1="10" x2="18" y2="18" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" />
-            </g>
-          </svg>
+      <div class="connect-vibe-card connect-kids-card connect-video-card">
+        <div class="connect-video-frame">
+          <video class="connect-kids-video" src="/media/kids-connect.mp4" autoplay muted playsinline preload="auto"></video>
         </div>
 
         <div class="connect-vibe-pill connect-vibe-pill-delayed">
@@ -207,10 +116,23 @@ export function playConnectionVibe({ peerName = 'Peer Device', deviceName = 'Thi
   `;
 
   document.body.appendChild(overlay);
-  setTimeout(() => {
+  const vid = overlay.querySelector('.connect-kids-video');
+  let dismissed = false;
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
     overlay.classList.add('is-fading');
     setTimeout(() => overlay.remove(), 420);
-  }, reduced ? 1300 : 2750);
+  };
+
+  if (vid) {
+    vid.playbackRate = reduced ? 2.0 : 1.75;
+    vid.play().catch(() => {});
+    vid.addEventListener('ended', dismiss, { once: true });
+    vid.addEventListener('error', () => setTimeout(dismiss, 1600), { once: true });
+  }
+
+  setTimeout(dismiss, reduced ? 1800 : 6200);
 }
 
 /**

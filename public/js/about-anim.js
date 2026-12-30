@@ -244,7 +244,29 @@
     });
   }
 
+  function initCinemaControls() {
+    const vid = document.getElementById('kidsConnectCinema');
+    const replayBtn = document.getElementById('cinemaReplayBtn');
+    const muteBtn = document.getElementById('cinemaMuteBtn');
+    if (!vid) return;
+
+    if (replayBtn) {
+      replayBtn.addEventListener('click', () => {
+        vid.currentTime = 0;
+        vid.play().catch(() => {});
+      });
+    }
+
+    if (muteBtn) {
+      muteBtn.addEventListener('click', () => {
+        vid.muted = !vid.muted;
+        muteBtn.textContent = vid.muted ? '🔇 Sound Off' : '🔊 Sound On';
+      });
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    initCinemaControls();
     initKidsThrowStage();
     initScrollReveal();
     initShowcaseLightbox();
