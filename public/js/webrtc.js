@@ -1,12 +1,13 @@
 import { createTransferId } from './utils.js';
 
-export const CHUNK_SIZE = 16 * 1024;           // 16 KB binary wire chunks
-const READ_BLOCK_SIZE = 1024 * 1024;           // 1 MB double-buffered disk read-ahead
-const DEFAULT_HIGH_WATER_MARK = 4 * 1024 * 1024; // 4 MB aggressive SCTP pipeline
-const DEFAULT_LOW_WATER_MARK = 1024 * 1024;      // 1 MB resume threshold
+export const CHUNK_SIZE = 16 * 1024;             // Safe 16 KB baseline wire chunk
+const MAX_TURBO_CHUNK_SIZE = 64 * 1024;          // 64 KB adaptive wire chunks (4x fewer SCTP calls)
+const READ_BLOCK_SIZE = 4 * 1024 * 1024;         // 4 MB double-buffered disk read-ahead
+const DEFAULT_HIGH_WATER_MARK = 8 * 1024 * 1024; // 8 MB hyper-speed SCTP pipeline
+const DEFAULT_LOW_WATER_MARK = 2 * 1024 * 1024;  // 2 MB resume threshold
 const MIN_HIGH_WATER_MARK = 256 * 1024;          // Adaptive floor for older browsers
-const ANDROID_BATCH_BYTES = 512 * 1024;          // 512 KB batched Android JNI writes (32x fewer bridge calls)
-const PROGRESS_EMIT_INTERVAL_MS = 100;
+const ANDROID_BATCH_BYTES = 1024 * 1024;         // 1 MB batched Android JNI writes (64x fewer bridge calls)
+const PROGRESS_EMIT_INTERVAL_MS = 85;
 
 function uint8ToBase64(bytes) {
   let binary = '';
@@ -426,6 +427,17 @@ export class P2PFileTransfer {
     return createdIds;
   }
 
+  getOptimalChunkSize() {
+    const maxMsg = this.pc?.sctp?.maxMessageSize;
+    if (Number.isFinite(maxMsg) && maxMsg >= MAX_TURBO_CHUNK_SIZE) {
+      return MAX_TURBO_CHUNK_SIZE;
+    }
+    if (Number.isFinite(maxMsg) && maxMsg >= 32 * 1024) {
+      return 32 * 1024;
+    }
+    return CHUNK_SIZE;
+  }
+
   async processSendQueue() {
     if (this.activeSend || this.sendQueue.length === 0) return;
 
@@ -440,6 +452,8 @@ export class P2PFileTransfer {
     this.emitTransfer(item);
 
     try {
+      const activeChunkSize = this.getOptimalChunkSize();
+
       // 1. Send JSON metadata header first
       this.sendControl({
         type: 'file-meta',
@@ -447,7 +461,7 @@ export class P2PFileTransfer {
         fileName: item.fileName,
         fileSize: item.fileSize,
         mimeType: item.mimeType,
-        chunkSize: CHUNK_SIZE,
+        chunkSize: activeChunkSize,
       });
 
       // 2. Wait for peer acknowledgment (instant if Auto-accept is ON, or after user taps Accept)
@@ -512,7 +526,7 @@ export class P2PFileTransfer {
             }
           }
 
-          const end = Math.min(pos + CHUNK_SIZE, blockLen);
+          const end = Math.min(pos + activeChunkSize, blockLen);
           const chunkView = new Uint8Array(blockBuffer, pos, end - pos);
 
           try {
@@ -608,12 +622,12 @@ export class P2PFileTransfer {
       dc.addEventListener('bufferedamountlow', onLow);
       dc.addEventListener('close', done);
 
-      // Fast 15ms safety guard so high-speed links never idle waiting on missed events
+      // Fast 8ms safety guard so high-speed links never idle waiting on missed events
       const guardInterval = setInterval(() => {
         if (item.cancelled || !dc || dc.readyState !== 'open' || dc.bufferedAmount <= lowMark) {
           done();
         }
-      }, 15);
+      }, 8);
     });
   }
 

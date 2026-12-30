@@ -3,6 +3,7 @@ import { P2PFileTransfer } from './webrtc.js';
 import { EdgeTransferController } from './edge-transfer.js';
 import { NearbyDiscoveryClient } from './nearby.js';
 import { playIntroSplash } from './intro.js';
+import { playConnectionVibe, playTransferCelebration } from './celebrations.js';
 import {
   generateRoomCode,
   createTransferId,
@@ -785,14 +786,21 @@ nearby = new NearbyDiscoveryClient({
   onError: (msg) => showToast(msg, 'error'),
 });
 
+const completedCelebratedIds = new Set();
+const receivedPreviewUrls = new Map();
+
 const p2p = new P2PFileTransfer({
   signaling,
   getAutoAccept: () => el.autoAcceptToggle.checked,
   onStateChange: (nextState) => {
+    const wasConnected = state.connectionState === 'connected';
     setConnectionState(nextState);
     signaling.setP2pConnected(nextState === 'connected');
     nearby?.setBusy(nextState === 'connected', state.peerDeviceName);
     if (nextState === 'connected') {
+      if (!wasConnected) {
+        playConnectionVibe({ peerName: state.peerDeviceName, deviceName: state.deviceName });
+      }
       showToast(`Connected P2P to ${state.peerDeviceName}!`, 'success');
       edgeController?.onPeerConnected(state.peerDeviceName, p2p.role === 'initiator');
     } else if (nextState === 'waiting' || nextState === 'disconnected') {
@@ -807,6 +815,17 @@ const p2p = new P2PFileTransfer({
   onTransferUpdate: (tx) => {
     renderTransferItem(tx);
     edgeController?.handleTransferUpdate(tx);
+    if (tx.status === 'completed' && !completedCelebratedIds.has(tx.id)) {
+      completedCelebratedIds.add(tx.id);
+      const previewUrl = receivedPreviewUrls.get(tx.id) || '';
+      receivedPreviewUrls.delete(tx.id);
+      playTransferCelebration({
+        fileName: tx.fileName,
+        mimeType: tx.mimeType,
+        direction: tx.direction,
+        previewUrl,
+      });
+    }
   },
   onIncomingOffer: (offer) => {
     showIncomingOfferBanner(offer);
@@ -816,6 +835,9 @@ const p2p = new P2PFileTransfer({
     edgeController?.handleRemoteEdgeEvent(msg);
   },
   onReceivePreview: (preview) => {
+    if (preview?.id && preview?.previewUrl) {
+      receivedPreviewUrls.set(preview.id, preview.previewUrl);
+    }
     edgeController?.handleReceivePreview(preview);
   },
   onError: (message, meta) => {

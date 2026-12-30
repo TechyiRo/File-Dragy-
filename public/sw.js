@@ -1,5 +1,5 @@
 /* FileDragy Service Worker — Network-first shell caching, never caches signaling or API */
-const CACHE_NAME = 'filedragy-shell-v9';
+const CACHE_NAME = 'filedragy-shell-v10';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -9,6 +9,7 @@ const SHELL_ASSETS = [
   '/js/webrtc.js',
   '/js/signaling.js',
   '/js/nearby.js',
+  '/js/celebrations.js',
   '/js/edge-transfer.js',
   '/js/intro.js',
   '/js/utils.js',
